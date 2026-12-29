@@ -18,11 +18,14 @@ Produce an English review that a maintainer can scan in one minute. Preserve ide
 
 Use [the sample JSON](references/example.json) for the input shape. Replace all example values with evidence from the current diff.
 
-1. Set lang to en. In scope and status identify the reviewed range and actual verification state. Lead with the highest-impact finding in title. State the triggering condition and consequence in summary.
-2. For the main finding, set patch.source to the repository-relative path, symbol and line range. Copy a short relevant unified diff hunk into patch.diff, preserving context spaces and +/- prefixes. Omit headers, secrets and unrelated code. Include patch.fix only for a concrete proposed replacement, never presented as already applied.
-3. Use flows to compare expected and observed behavior for one input. Each flow has a label and ordered steps with text and optional boolean changed. Mark only changed outcomes. Label predictions as inferred when untested. In focus, explain the smallest safe corrective action or the next check.
-4. Use expandable sections with a title and nonempty rows of label, text and optional source. Order further findings by impact. Give each a location, causal explanation, reproduction and fix. Separate executed checks and their results from missing coverage. Identify unreviewed scope.
-5. If no actionable defect is found, say so. Show the behavior verified and residual risk. Use a representative hunk or omit patch. Never manufacture a finding, test result or fix to complete the layout.
+Set lang to en. Identify revisions in scope and verification state in status. Always produce these six sections in order, including when reporting in chat. Times are reading targets. Keep the first five sections concise and put supporting evidence in the last one.
+
+1. **Summary (10s)** — Use title for the main takeaway, summary for what changed and why for its purpose. State when the rationale is inferred or unknown.
+2. **Before & After (15s)** — Supply exactly two flows labeled "Before" and "After" in order. Trace the same input through each revision. Each flow has steps with text and optional boolean changed. Mark only changed outcomes. Distinguish measured and inferred behavior.
+3. **Architecture (15s)** — Trace a verified path from caller through the changed component to its consumer or output in architecture.steps using the same step format. In architecture.impact name affected boundaries and unchanged contracts. For partial evidence explicitly limit the scope. Never invent dependencies.
+4. **Risk (10s)** — In risk state the most important trigger, code location and potential consequence. Separate confirmed results from hypotheses. If no regression is found, report what was verified and the remaining uncertainty.
+5. **Checklist (10s)** — Supply checklist as a short array of objects with text. Give the reviewer specific, independently checkable expectations tied to the change. Keep execution results in the evidence.
+6. **Detailed analysis (optional reading)** — Supply nonempty sections with a title and rows of label, text and optional source. Order additional findings by impact. Include file references, reproduction steps, actual test results, untested scenarios and excluded scope. For a relevant hunk include patch.source with file, symbol and lines and patch.diff with exact context spaces and +/- prefixes. Omit secrets and headers. Use patch.fix only for a concrete proposed replacement. Never invent a finding or fix.
 
 ## Deliver
 

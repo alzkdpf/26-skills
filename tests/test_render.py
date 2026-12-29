@@ -70,3 +70,43 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual(result.returncode, status)
                 if status:
                     self.assertIn(b"FAIL: page contents", result.stderr)
+
+    def test_reading_order(self):
+        self.assertEqual(self.generate(), 0)
+        html = self.output.read_text(encoding="utf-8")
+        from html.parser import HTMLParser
+
+        class Outline(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.tag, self.text, self.checkboxes = None, [], 0
+
+            def handle_starttag(self, tag, attrs):
+                self.tag = tag
+                if tag == "input" and dict(attrs).get("type") == "checkbox":
+                    self.checkboxes += 1
+
+            def handle_data(self, data):
+                if self.tag in ("h2", "time", "summary", "small") and data.strip():
+                    self.text.append(data.strip())
+
+            def handle_endtag(self, tag):
+                self.tag = None
+
+        outline = Outline()
+        outline.feed(html)
+        self.assertEqual(outline.text, [
+            "Summary", "10s", "Before & After", "15s", "Architecture", "15s",
+            "Risk", "10s", "Checklist", "10s", "Detailed analysis", "Optional",
+        ])
+        self.assertEqual(outline.checkboxes, len(self.data["checklist"]))
+        self.assertIn("<details>", html)
+        self.assertLess(html.index("<details>"), html.index("<figure>"))
+
+    def test_missing_review_content(self):
+        for key in ("architecture", "risk", "checklist", "why", "sections"):
+            with self.subTest(key=key):
+                original = self.data.pop(key, None)
+                self.assertNotEqual(self.generate(), 0)
+                self.assertFalse(self.output.exists())
+                self.data[key] = original

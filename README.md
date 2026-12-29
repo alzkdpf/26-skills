@@ -4,9 +4,20 @@ Code review skills for Claude Code and Codex.
 
 ## Visual Reviews
 
-Turn a pull request, commit range or local diff into a one-minute HTML code review. Start with the most important finding, inspect the lines that caused it, and compare the same input before and after the change. Expand the report for reproduction steps and test evidence.
+Turn a pull request, commit range or local diff into a one-minute HTML code review. Start with the change and its purpose. Follow the affected path, check the risks, then expand the evidence when needed.
 
-![Code review showing a pagination regression, the responsible diff and a suggested fix](examples/preview.png)
+![Six sections of a pagination review showing a duplicate row, the affected caller and three checks](examples/preview.png)
+
+| Section | What to look for | Reading target |
+| --- | --- | --- |
+| Summary | What changed and why | 10s |
+| Before & After | Same input, two outcomes | 15s |
+| Architecture | Call path and affected contracts | 15s |
+| Risk | Trigger, source location and consequence | 10s |
+| Checklist | Concrete expectations to verify | 10s |
+| Detailed analysis | Diff, proposed fix, reproduction and test evidence | Optional |
+
+Open the HTML locally to tick the checkboxes and expand **Detailed analysis**. The screenshot above is static. The time labels are estimates.
 
 [Download the HTML review](https://raw.githubusercontent.com/alzkdpf/26-skills/main/examples/pagination.html) · [Skill instructions](skills/visual-reviews/SKILL.md) · [Design references](skills/visual-reviews/references/sources.md)
 
@@ -56,7 +67,7 @@ python3 examples/pagination/check.py fixed
 
 ## Render and test locally
 
-The agent inspects code and prepares [review JSON](skills/visual-reviews/references/example.json). The renderer converts that data into standalone HTML using the Python standard library. Try the example with Python 3.9+.
+The agent inspects code and prepares [review JSON](skills/visual-reviews/references/example.json). For older JSON reports, add why, architecture, risk and checklist as shown in the sample, and use Before and After as the two flow labels. The renderer converts that data into standalone HTML using the Python standard library. Try the example with Python 3.9+.
 
 ```sh
 python3 skills/visual-reviews/scripts/render.py skills/visual-reviews/references/example.json review.html

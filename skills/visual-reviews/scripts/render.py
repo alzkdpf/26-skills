@@ -7,32 +7,38 @@ from pathlib import Path
 CSS = """
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5f8;color:#12263d;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
-main{width:min(920px,94%);margin:4vh auto}
-header,aside,summary,.meta{display:flex;align-items:center;gap:14px}
+main{width:min(920px,94%);margin:22px auto}
+header,summary,.meta{display:flex;align-items:center;gap:14px}
 header,.meta{justify-content:space-between;flex-wrap:wrap}
 header{border-bottom:1px solid #c9d5dd;padding-bottom:14px;font-weight:800;letter-spacing:.08em}
 header:before{content:"";width:14px;height:14px;background:#087766;box-shadow:5px 5px #aadcd2}
 header{justify-content:flex-start}
-.meta{margin-top:22px;color:#475f75;font-size:14px}
+.meta{margin-top:12px;color:#475f75;font-size:14px}
 .meta b{border:1px solid #c6d3dc;padding:3px 10px;border-radius:16px}
-h1{font-size:clamp(25px,3.7vw,36px);line-height:1.3;letter-spacing:-.045em;margin:12px 0}
+h1{font-size:clamp(25px,3.7vw,36px);line-height:1.3;letter-spacing:-.045em;margin:8px 0}
 p{margin:6px 0;color:#425970}
-section,details{background:white;border:1px solid #dbe3e9;border-radius:14px;padding:18px 24px;margin:12px 0}
-section{margin-top:24px}
-article{display:grid;grid-template-columns:86px 1fr;align-items:center;margin:12px 0}
+section,details{background:white;border:1px solid #dbe3e9;border-radius:14px;padding:14px 22px;margin:10px 0}
+h2,summary{display:flex;align-items:center;gap:12px;font-size:17px;margin:0;color:#086759}
+time,summary small{margin-left:auto;color:#536779;font-size:13px;font-weight:500}
+label{display:flex;align-items:baseline;gap:10px;margin:5px 0;cursor:pointer}
+input{accent-color:#087766;width:16px;height:16px;flex-shrink:0}
+input:checked+span{color:#536779;text-decoration:line-through}
+section.risk{background:#fff6e4;border-color:#edcf97}
+.risk h2,.risk p{color:#814311}
+.path{margin:10px 0}
+h3{margin-bottom:6px}
+article{display:grid;grid-template-columns:86px 1fr;align-items:center;margin:8px 0}
 ol{margin:0;padding:0;display:flex;gap:28px;list-style:none}
-li{position:relative;flex:1;display:grid;place-items:center;text-align:center;padding:14px 7px;border-radius:8px;background:#eef2f7;font-weight:600}
+li{position:relative;flex:1;display:grid;place-items:center;text-align:center;padding:9px 6px;border-radius:8px;background:#eef2f7;font-weight:600}
 li+li:before{content:"→";position:absolute;left:-28px;width:28px;color:#64798e}
 .changed{background:#e9efff;color:#21479a;box-shadow:inset 0 -3px #829ee6}
-aside{margin:22px 0 3px;background:#fff3db;color:#78410a;padding:14px;border-radius:8px}
-aside:before{content:"!";font-weight:bold;border:2px solid;border-radius:50%;min-width:24px;text-align:center;line-height:20px}
 summary{cursor:pointer;font-weight:700;justify-content:space-between}
 summary::-webkit-details-marker{display:none}
 summary:after{content:"+";color:#087766;font-size:20px}
 details[open] summary:after{content:"−"}
 div.row{border-top:1px solid #dae4ea;margin-top:14px;padding-top:14px}
 code{color:#076757;white-space:pre-wrap}
-figure{margin:0 0 18px;font-size:14px}
+figure{margin:16px 0 12px;font-size:14px}
 figcaption{font-weight:650;margin-bottom:9px}
 pre{background:#102238;color:#e0e8f4;padding:10px 0;border-radius:9px;overflow:auto;margin:0}
 pre span{display:block;padding:1px 14px;min-width:max-content}
@@ -65,6 +71,20 @@ def items(obj, key):
     return values
 
 
+def path(flow):
+    nodes = []
+    for step in items(flow, "steps"):
+        if not isinstance(step.get("changed", False), bool):
+            raise ValueError("changed must be boolean")
+        style = ' class="changed"' if step.get("changed") else ''
+        nodes.append(f'<li{style}>{field(step, "text")}</li>')
+    return '<ol>' + ''.join(nodes) + '</ol>'
+
+
+def heading(name, seconds):
+    return f'<h2>{name}<time datetime="PT{seconds}S">{seconds}s</time></h2>'
+
+
 def render(data):
     title = field(data, "title")
     parts = [
@@ -74,8 +94,26 @@ def render(data):
         f'<title>{title}</title><style>{CSS}</style></head><body><main>',
         '<header>VISUAL REVIEWS</header>',
         f'<div class="meta">{field(data, "scope")}<b>{field(data, "status")}</b></div>',
-        f'<h1>{title}</h1><p>{field(data, "summary")}</p><section>',
+        '<section>', heading("Summary", 10),
+        f'<h1>{title}</h1><p>{field(data, "summary")} {field(data, "why")}</p></section>',
+        '<section>', heading("Before &amp; After", 15),
     ]
+    flows = items(data, "flows")
+    if [flow.get("label") for flow in flows] != ["Before", "After"]:
+        raise ValueError("Provide Before and After flows in that order")
+    for flow in flows:
+        parts.append(f'<article><strong>{field(flow, "label")}</strong>{path(flow)}</article>')
+    architecture = data["architecture"]
+    parts.extend([
+        '</section><section>', heading("Architecture", 15),
+        f'<div class="path">{path(architecture)}</div><p>{field(architecture, "impact")}</p></section>',
+        '<section class="risk">', heading("Risk", 10),
+        f'<p>{field(data, "risk")}</p></section>',
+        '<section>', heading("Checklist", 10),
+    ])
+    for check in items(data, "checklist"):
+        parts.append(f'<label><input type="checkbox"><span>{field(check, "text")}</span></label>')
+    parts.append('</section><details><summary>Detailed analysis<small>Optional</small></summary>')
     patch = data.get("patch")
     if patch is not None:
         parts.append(f'<figure><figcaption>{field(patch, "source")}</figcaption>')
@@ -84,26 +122,16 @@ def render(data):
             color = {"+": "add", "-": "del"}.get(line[:1], "context")
             lines.append(f'<span class="{color}">{line}</span>')
         parts.append("<pre>" + "".join(lines) + "</pre></figure>")
-    for flow in items(data, "flows"):
-        parts.append(f'<article><strong>{field(flow, "label")}</strong><ol>')
-        for step in items(flow, "steps"):
-            if not isinstance(step.get("changed", False), bool):
-                raise ValueError("changed must be boolean")
-            style = ' class="changed"' if step.get("changed") else ''
-            parts.append(f'<li{style}>{field(step, "text")}</li>')
-        parts.append('</ol></article>')
-    parts.append(f'<aside>{field(data, "focus")}</aside>')
     if patch is not None and "fix" in patch:
         parts.append(f'<div class="fix"><b>Suggested change</b><code>{field(patch, "fix")}</code></div>')
-    parts.append('</section>')
     for section in items(data, "sections"):
-        parts.append(f'<details><summary>{field(section, "title")}</summary>')
+        parts.append(f'<h3>{field(section, "title")}</h3>')
         for row in items(section, "rows"):
             parts.append(f'<div class="row"><b>{field(row, "label")}</b><p>{field(row, "text")}</p>')
             if "source" in row:
                 parts.append(f'<code>{field(row, "source")}</code>')
             parts.append('</div>')
-        parts.append('</details>')
+    parts.append('</details>')
     return '\n'.join(parts + ['</main></body></html>'])
 
 
