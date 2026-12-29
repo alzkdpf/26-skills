@@ -82,26 +82,42 @@ class ReviewTests(unittest.TestCase):
                 self.tag, self.text, self.checkboxes = None, [], 0
 
             def handle_starttag(self, tag, attrs):
-                self.tag = tag
+                if tag != "span":
+                    self.tag = tag
                 if tag == "input" and dict(attrs).get("type") == "checkbox":
                     self.checkboxes += 1
 
             def handle_data(self, data):
-                if self.tag in ("h2", "time", "summary", "small") and data.strip():
+                if self.tag in ("h2", "time", "summary", "small", "h3") and data.strip():
                     self.text.append(data.strip())
 
             def handle_endtag(self, tag):
-                self.tag = None
+                if tag != "span":
+                    self.tag = None
 
         outline = Outline()
         outline.feed(html)
-        self.assertEqual(outline.text, [
-            "Summary", "10s", "Before & After", "15s", "Architecture", "15s",
-            "Risk", "10s", "Checklist", "10s", "Detailed analysis", "Optional",
+        self.assertEqual(outline.text[:14], [
+            "01", "Quick Scan", "15s", "Risk", "02", "Understand", "1 min", "Before & After",
+            "Architecture", "03", "Deep Review", "On demand", "Checklist", "Detailed analysis",
         ])
         self.assertEqual(outline.checkboxes, len(self.data["checklist"]))
-        self.assertIn("<details>", html)
-        self.assertLess(html.index("<details>"), html.index("<figure>"))
+        self.assertLess(html.index('<details id="deep">'), html.index("<figure>"))
+        self.assertNotIn("<details open", html)
+
+    def test_priority_order(self):
+        self.data["checklist"] = [{"priority": p, "text": p} for p in ["P3", "P1", "P2"]]
+        self.assertEqual(self.generate(), 0)
+        content = self.output.read_text(encoding="utf-8")
+        self.assertLess(content.index(">P1<"), content.index(">P2<"))
+        self.assertLess(content.index(">P2<"), content.index(">P3<"))
+
+    def test_legacy_priorities(self):
+        self.data["checklist"] = [{"text": "First"}, {"text": "Second"}]
+        self.assertEqual(self.generate(), 0)
+        content = self.output.read_text(encoding="utf-8")
+        self.assertIn(">P1</b><span>First", content)
+        self.assertIn(">P2</b><span>Second", content)
 
     def test_missing_review_content(self):
         for key in ("architecture", "risk", "checklist", "why", "sections"):

@@ -19,4 +19,4 @@ Order the nonempty `tour` by the reasoning a reviewer needs. Establish the contr
 
 Use top-level `sections` for reproduction, unresolved questions and further evidence. Do not repeat the same diff in top-level `patch`. Open the offline HTML, check at least one graph-to-code jump and compare the highlighted location against the source. If no browser is available, report what remains unverified.
 
-Use optional checklist priority labels (P1 for the first blocking check, P2 for follow-up checks) only when the ordering is meaningful. The risk shortcut opens the first flagged stop. Put the most consequential regression there.
+Supply priority P1, P2 or P3 on each checklist item. Use primary=true on the single tour stop that shows the root cause, and risk=true on its node. The tour can begin with the contract. The risk shortcut must skip introductory steps and open the causal source line. For a deleted implementation, select the original line and side="old".

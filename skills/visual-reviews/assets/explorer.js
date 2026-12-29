@@ -5,19 +5,29 @@
   const links = all('#relations div'), stops = all('[data-owner]');
   const canvas = one('#canvas'), port = one('#viewport'), svg = one('#canvas svg');
   const width = Math.max(...nodes.map(n => +n.dataset.col)) * 274 + 220;
-  const height = Math.max(...nodes.map(n => +n.dataset.row)) * 108 + 112;
-  let zoom = 1, selected = -1, current = 0;
-  const points = nodes.map(n => {
-    const x = +n.dataset.col * 274 + 110, y = +n.dataset.row * 108 + 56;
-    n.style.left = (x - 92) + 'px';
-    n.style.top = (y - 38) + 'px';
-    return {x, y};
-  });
-  canvas.style.width = width + 'px';
-  canvas.style.height = height + 'px';
-  svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+  let zoom = 1, selected = -1, current = 0, height, half;
+  const points = [];
+  function layout() {
+    if (!port.clientWidth) return;
+    canvas.style.zoom = 1;
+    nodes.forEach(n => n.style.height = 'auto');
+    half = Math.ceil(Math.max(...nodes.map(n => n.offsetHeight)) / 2);
+    height = (Math.max(...nodes.map(n => +n.dataset.row))+1)*(half*2+32);
+    nodes.forEach((n,i)=>{
+      const x = +n.dataset.col*274+110, y = +n.dataset.row*(half*2+32)+half+16;
+      n.style.height = 2*half+'px';
+      n.style.left = x-92+'px';
+      n.style.top = y-half+'px';
+      points[i] = {x,y};
+    });
+    canvas.style.width = width+'px';
+    canvas.style.height = height+'px';
+    svg.setAttribute('viewBox','0 0 '+width+' '+height);
+    draw();
+  }
 
   function draw() {
+    if (!points.length) return;
     svg.replaceChildren();
     function shape(tag, attrs) {
       const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -29,8 +39,8 @@
       const active = selected === +a || selected === +b;
       const color = active ? '#087666' : '#8296ab';
       const dx = Math.sign(q.x-p.x), dy = Math.sign(q.y-p.y);
-      const x = p.x + 92*dx, y = p.y + (dx ? 0 : 38*dy);
-      const u = q.x - 94*dx, v = q.y - (dx ? 0 : 40*dy);
+      const x = p.x + 92*dx, y = p.y + (dx ? 0 : half*dy);
+      const u = q.x - 94*dx, v = q.y - (dx ? 0 : (half+2)*dy);
       const d = dx ? 'M'+x+' '+y+' C'+(x+46*dx)+' '+y+' '+(u-46*dx)+' '+v+' '+u+' '+v
                    : 'M'+x+' '+y+' L'+u+' '+v;
       shape('path', {d, fill:'none', stroke:color, 'stroke-width':active ? 3 : 2});
@@ -44,6 +54,8 @@
     one('#fit').title = Math.round(zoom*100) + '%';
   }
   function fit() {
+    if (!port.clientWidth) return;
+    layout();
     scale(Math.min(1, (port.clientWidth-4)/width, 410/height));
     port.scrollTo(0,0);
   }
@@ -90,7 +102,7 @@
     one('#next').disabled = i===stops.length-1;
     select(+stops[i].dataset.owner, false);
     if (reveal) {
-      one('details').open = true;
+      one('#deep').open = true;
       one('#tour').focus({preventScroll:true});
       one('#tour').scrollIntoView({block:'start'});
     }
@@ -118,6 +130,7 @@
     const {view:v, open, node, step}=btn.dataset;
     if (v!==undefined) view(+v);
     if (open) {
+      one('#understand').open = true;
       view(tabs.findIndex(t=>t.textContent===open));
       goTo(one('#explorer'));
     }
@@ -140,9 +153,11 @@
   });
   port.addEventListener('lostpointercapture',()=>drag=null);
   window.addEventListener('resize',()=>{ if(port.clientWidth) fit(); });
+  one('#understand').addEventListener('toggle',()=>{if(port.clientWidth) fit()});
   view(0);
   tour(0,false);
-  const risky=nodes.findIndex(n=>n.classList.contains('danger'));
+  const jump = one('#jump');
+  const risky = jump ? +stops[+jump.dataset.step].dataset.owner : -1;
   if(risky>=0) select(risky,false);
   if (window.innerWidth < 681 || nodes.length > 6) expand(false);
 })();

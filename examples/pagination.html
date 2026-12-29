@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; ">
-<title>Pagination returns one extra row</title><style>
+<title>The same item appears on two pages</title><style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5f8;color:#12263d;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
 main{width:min(920px,94%);margin:22px auto}
@@ -19,8 +19,8 @@ h2,summary{display:flex;align-items:center;gap:12px;font-size:17px;margin:0;colo
 time,summary small{margin-left:auto;color:#536779;font-size:13px;font-weight:500}
 label{display:flex;align-items:baseline;gap:10px;margin:5px 0;cursor:pointer}
 input{accent-color:#087766;width:16px;height:16px;flex-shrink:0}
-input:checked+span{color:#536779;text-decoration:line-through}
-section.risk{background:#fff6e4;border-color:#edcf97}
+input:checked~span{color:#536779;text-decoration:line-through}
+div.risk{padding:12px 16px;margin:16px 0 4px;border-left:4px solid #e89525;border-radius:6px;background:#fff6e4;border-color:#e89525}
 .risk h2,.risk p{color:#814311}
 .path{margin:10px 0}
 h3{margin-bottom:6px}
@@ -32,7 +32,7 @@ li+li:before{content:"→";position:absolute;left:-28px;width:28px;color:#64798e
 summary{cursor:pointer;font-weight:700;justify-content:space-between}
 summary::-webkit-details-marker{display:none}
 summary:after{content:"+";color:#087766;font-size:20px}
-details[open] summary:after{content:"−"}
+details[open]>summary:after{content:"−"}
 div.row{border-top:1px solid #dae4ea;margin-top:14px;padding-top:14px}
 code{color:#076757;white-space:pre-wrap}
 figure{margin:16px 0 12px;font-size:14px}
@@ -43,7 +43,23 @@ pre .add{color:#a8f4d4;background:#163e40}
 pre .del{color:#ffc3c5;background:#482c3c}
 .fix{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:14px}
 .fix code{padding:4px 8px;background:#dcf6eb;border-radius:5px}
+#quick{padding:22px 26px}
+#quick h1{margin:16px 0 8px}
+#quick h3{margin:0;font-size:16px;color:#814311}
+#quick .risk p{margin:3px 0}
+#quick .stats{margin:15px 0 0}
+.stage{font-variant-numeric:tabular-nums;font-size:12px;color:#076757;background:#e0f5ed;border-radius:6px;padding:4px 8px}
+summary small,time{font-variant-numeric:tabular-nums}
+details>section{border:0;border-top:1px solid #dae4ea;border-radius:0;padding:14px 0 0;margin:12px 0}
+details h3{margin-top:12px}
+.priority{font-size:13px;font-weight:700;letter-spacing:.02em;border-radius:5px;background:#eef2fa;color:#304d7c;padding:2px 7px}
+.priority.P1{background:#ffead0;color:#864315}
+.priority.P3{background:#eff2f4;color:#4c5d70}
 @media(max-width:680px){
+#quick{padding:14px}
+summary{gap:8px;font-size:16px}
+summary small{font-size:12px}
+
 section,details{padding:14px}
 article{display:block}
 ol{flex-direction:column;gap:22px;margin:8px 0 18px}
@@ -54,25 +70,22 @@ li+li:before{content:"↓";top:-23px;left:calc(50% - 14px)}
 </style></head><body><main>
 <header>VISUAL REVIEWS</header>
 <div class="meta">Code review  /  Pagination  ·  before.py → after.py<b>Regression reproduced</b></div>
-<section>
-<h2>Summary<time datetime="PT10S">10s</time></h2>
-<h1>Pagination returns one extra row</h1><p>page() now fetches limit + 1 rows. The extra row tells page() whether another page exists without measuring the full list.</p></section>
-<section>
-<h2>Before &amp; After<time datetime="PT15S">15s</time></h2>
+<section id="quick"><h2><span class="stage">01</span>Quick Scan<time datetime="PT15S">15s</time></h2>
+<h1>The same item appears on two pages</h1><p>The list reads one extra item. It uses this item to check whether another page exists.</p>
+<div class="risk"><h3>Risk</h3><p>Anyone who processes both pages could count the same item twice.</p></div></section>
+<details id="understand"><summary><span class="stage">02</span>Understand<small>1 min</small></summary>
+<section><h2>Before &amp; After</h2>
 <article><strong>Before</strong><ol><li>Page 1  [1, 2]</li><li>Page 2  [3, 4]</li><li>4 unique results</li></ol></article>
 <article><strong>After</strong><ol><li class="changed">Page 1  [1, 2, 3]</li><li>Page 2  [3, 4]</li><li class="changed">Duplicate ID 3</li></ol></article>
-</section><section>
-<h2>Architecture<time datetime="PT15S">15s</time></h2>
+</section><section><h2>Architecture</h2>
 <div class="path"><ol><li>check.py · offsets 0, 2</li><li class="changed">after.py · page()</li><li>rows, has_more</li></ol></div><p>The caller still advances by two. Only the returned rows change. Both versions return the same continuation flags.</p></section>
-<section class="risk">
-<h2>Risk<time datetime="PT10S">10s</time></h2>
-<p>Reproduced · after.py:2–4 returns the lookahead row. With limit 2, a caller processing both pages could handle ID 3 twice.</p></section>
-<section>
-<h2>Checklist<time datetime="PT10S">10s</time></h2>
-<label><input type="checkbox"><span>Check that each page contains at most two rows.</span></label>
-<label><input type="checkbox"><span>Check that ID 3 appears only on page two.</span></label>
-<label><input type="checkbox"><span>Check that the proposed change preserves the has_more values True and False, in that order.</span></label>
-</section><details><summary>Detailed analysis<small>Optional</small></summary>
+</details><details id="deep"><summary><span class="stage">03</span>Deep Review<small>On demand</small></summary>
+<section><h2>Checklist</h2>
+<label><input type="checkbox"><b class="priority P1">P1</b><span>Check that each page contains at most two rows.</span></label>
+<label><input type="checkbox"><b class="priority P2">P2</b><span>Check that ID 3 appears only on page two.</span></label>
+<label><input type="checkbox"><b class="priority P2">P2</b><span>Check that the proposed change preserves the has_more values True and False, in that order.</span></label>
+</section>
+<h3>Detailed analysis</h3>
 
 <figure><figcaption>examples/pagination/after.py · page() · lines 2–4</figcaption>
 <pre><span class="context"> def page(items, offset, limit):</span><span class="del">-    rows = items[offset:offset + limit]</span><span class="del">-    has_more = offset + len(rows) &lt; len(items)</span><span class="add">+    rows = items[offset:offset + limit + 1]</span><span class="add">+    has_more = len(rows) &gt; limit</span><span class="context">     return rows, has_more</span></pre></figure>

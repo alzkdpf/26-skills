@@ -149,13 +149,28 @@ def build(data):
     panels = ''.join(f'<div class="panel">{body}</div>' for _, body in views)
     explorer = ('<div id="explorer"><button id="fold" aria-controls="maps" aria-expanded="true">'
                 'Hide explorer</button><div id="maps"><nav>' + tabs + '</nav>' + panels + '</div></div>')
-    stats = (f'<div class="stats"><button data-open="Files">{len(files)} changed '
+    stats = (f'<div class="stats"><button data-open="Files">{len(files)} text '
              f'{"file" if len(files)==1 else "files"} · +{added} / −{removed}</button>'
              '<button data-step="0">Start code tour →</button></div>')
-    flagged = next((j for j, stop in enumerate(data['tour'])
-                    if nodes[ref(stop)].get('risk')), None)
-    if flagged is not None:
-        stats = stats[:-6] + f'<button data-step="{flagged}">Jump to risk →</button></div>'
+    primary = []
+    candidates = []
+    for j, stop in enumerate(data['tour']):
+        node = nodes[ref(stop)]
+        if type(stop.get("primary", False)) is not bool:
+            raise ValueError("primary must be boolean")
+        if stop.get("primary"):
+            if not node.get("risk"):
+                raise ValueError("Mark the primary stop's node as a risk")
+            primary.append(j)
+        if node.get("risk"):
+            # Older inputs used file-level flags, including the migration guide.
+            doc = node["path"].lower().endswith((".md", ".rst", ".txt", ".adoc"))
+            candidates.append((doc, not bool(stop.get("severity")), j))
+    if len(primary) > 1:
+        raise ValueError("Choose one primary risk line")
+    if candidates:
+        flagged = primary[0] if primary else min(candidates)[2]
+        stats = stats[:-6] + f'<button id="jump" data-step="{flagged}">Jump to risk →</button></div>'
     tour = ('<div id="tour" tabindex="0" aria-label="Code tour. Use left and right arrows to move."><div class="tools"><b>Code walkthrough</b><button id="prev">Previous</button>'
             '<output></output><button id="next">Next</button></div>'
             f'<progress aria-label="Tour progress" value="1" max="{len(steps)}"></progress>' + ''.join(steps) + '</div>')

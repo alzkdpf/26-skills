@@ -2,9 +2,9 @@
   "lang": "en",
   "scope": "Checkout review  /  before → after  ·  Python fixture",
   "status": "1 of 3 cases failed",
-  "title": "A 10% discount raises the total from $50 to $52",
-  "summary": "Checkout now discounts items and reports shipping separately.",
-  "why": "Pricing uses the discounted amount to decide if shipping is free. The rule requires the original subtotal.",
+  "title": "A 10% discount raises the price from $50 to $52",
+  "summary": "Checkout now applies a discount.",
+  "why": "It uses the lower price to decide who gets free shipping.",
   "flows": [
     {
       "label": "Before",
@@ -58,7 +58,7 @@
     ],
     "impact": "Static trace · Pricing sends the discounted amount to an unchanged shipping rule."
   },
-  "risk": "Reproduced · pricing.py:8 passes $45 to fee() for a $50 cart. Checkout adds $7 in shipping and returns $52. The expected total is $45.",
+  "risk": "A qualifying buyer pays $7 for shipping. The correct total is $45.",
   "checklist": [
     {
       "text": "Check that a $50 cart qualifies for free shipping before discounts.",
@@ -230,7 +230,8 @@
         "note": "The caller passes net instead of subtotal. This makes a qualifying cart lose free shipping.",
         "diff": "+from discounts import discounted\n from shipping import fee\n \n \n def quote(cart):\n     subtotal = sum(cart)\n-    return subtotal + fee(subtotal)\n+    net = discounted(subtotal)\n+    shipping = fee(net)\n+    return {\"total\": net + shipping, \"shipping\": shipping}",
         "fix": "shipping = fee(subtotal)",
-        "severity": "High"
+        "severity": "High",
+        "primary": true
       },
       {
         "node": "api",

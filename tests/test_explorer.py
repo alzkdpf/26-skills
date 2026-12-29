@@ -19,7 +19,7 @@ class ExplorerTests(unittest.TestCase):
     def test_example_and_stats(self):
         html = render(self.data)
         self.assertEqual(html, (ROOT / "examples/checkout.html").read_text(encoding="utf-8"))
-        self.assertIn("3 changed files · +7 / −2", html)
+        self.assertIn("3 text files · +7 / −2", html)
         self.assertIn("pricing.py:8 (head)", html)
 
     def test_fixture_matches_counts_and_annotations(self):
@@ -88,3 +88,15 @@ class ExplorerTests(unittest.TestCase):
             self.assertNotIn(stop["diff"], report)
             if "fix" in stop:
                 self.assertNotIn(stop["fix"], report)
+
+    def test_primary_beats_first_flagged_node(self):
+        self.graph["nodes"][2]["risk"] = True
+        self.assertIn('id="jump" data-step="1"', render(self.data))
+        self.graph["tour"][0]["primary"] = True
+        with self.assertRaises(ValueError):
+            render(self.data)
+
+    def test_legacy_documentation_fallback(self):
+        self.graph["nodes"][2].update(risk=True, path="README.md")
+        del self.graph["tour"][1]["primary"]
+        self.assertIn('id="jump" data-step="1"', render(self.data))

@@ -4,13 +4,13 @@ Code review skills for Claude Code and Codex.
 
 ## Visual Reviews
 
-Turn a pull request, commit range or local diff into a one-minute HTML code review. Start with the change and its purpose. Follow the affected path, check the risks, then expand the evidence when needed.
+Review a pull request, commit range or local diff at three levels of detail. See the outcome and risk immediately. Expand the behavior comparison or jump directly to the line that caused the issue.
 
 [Download the interactive checkout review](https://raw.githubusercontent.com/alzkdpf/26-skills/main/examples/checkout.html) · [Input JSON](skills/visual-reviews/references/checkout.json) · [Skill instructions](skills/visual-reviews/SKILL.md)
 
 Save the HTML file and open it in a browser with JavaScript enabled. Everything runs offline. The GitHub preview is static.
 
-![Checkout review with a branching dependency graph and a link to the flagged pricing line](examples/checkout.png)
+![Quick Scan showing the unexpected $52 total and a link to the flagged pricing line](examples/checkout.png)
 
 ## Explore a review
 
@@ -19,26 +19,25 @@ Save the HTML file and open it in a browser with JavaScript enabled. Everything 
 - **User actions and Sequence** — Trace what the caller experiences and follow calls and responses between components.
 - **Code walkthrough** — Step through the relevant hunks in review order. Highlighted lines connect findings, source positions and suggested changes.
 
-Use **Jump to risk** to skip directly to the first flagged stop. With focus in the walkthrough, use the arrow keys to change steps. The explorer starts collapsed on narrow screens and maps with more than six nodes. Tiny changes can use the compact layout.
+Use **Jump to risk** to skip directly to the primary causal line, including a deleted line in the base version when applicable. With focus in the walkthrough, use the arrow keys to change steps. Inside Understand, the explorer starts collapsed on narrow screens and maps with more than six nodes. Tiny changes can use the compact layout.
 
 [Design decisions and research evidence](skills/visual-reviews/references/sources.md)
 
-| Section | What to look for | Reading target |
+| Stage | What to look for | Reading target |
 | --- | --- | --- |
-| Summary | What changed and why | 10s |
-| Before & After | Same input, two outcomes | 15s |
-| Architecture | Call path and affected contracts | 15s |
-| Risk | Trigger, source location and consequence | 10s |
-| Checklist | Concrete expectations to verify | 10s |
-| Detailed analysis | Diff, proposed fix, reproduction and test evidence | Optional |
+| 01 Quick Scan | Summary and risk in plain English | 15 seconds |
+| 02 Understand | Before & After, architecture and affected callers | 1 minute |
+| 03 Deep Review | Prioritized checklist, annotated code and test evidence | On demand |
 
-Open the HTML locally to tick the checkboxes and expand **Detailed analysis**. The screenshot above is static. The time labels are estimates.
+These are design targets. No timed user study has verified them. Open either stage independently. Checklist labels indicate review order. P1 is the main check, P2 covers related regressions and P3 is optional. Earlier reports without priorities default to P1 for the first item and P2 for the rest.
+
+![Expanded dependency map in Understand](examples/understand.png)
 
 ## Worked example · A discount that raises the price
 
 The [shared check](examples/checkout/check.py) defines free shipping at $50 **before** discounts. In the [new implementation](examples/checkout/after/pricing.py#L8), pricing passes the discounted amount into the unchanged shipping rule. A $50 cart becomes $45 plus $7 shipping. The buyer pays $52. The expected total is $45.
 
-Select **Pricing → Open pricing.py:8**. Compare how the discount is computed, how the shipping argument is selected and what the API returns. Switch to **Sequence** to follow the amounts in cents.
+Select **Jump to risk** or open **Understand → Pricing → Open pricing.py:8**. Compare how the discount is computed, how the shipping argument is selected and what the API returns. Switch to **Sequence** to follow the amounts in cents.
 
 ![Request and response sequence](examples/sequence.png)
 

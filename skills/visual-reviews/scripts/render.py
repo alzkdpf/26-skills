@@ -25,8 +25,8 @@ h2,summary{display:flex;align-items:center;gap:12px;font-size:17px;margin:0;colo
 time,summary small{margin-left:auto;color:#536779;font-size:13px;font-weight:500}
 label{display:flex;align-items:baseline;gap:10px;margin:5px 0;cursor:pointer}
 input{accent-color:#087766;width:16px;height:16px;flex-shrink:0}
-input:checked+span{color:#536779;text-decoration:line-through}
-section.risk{background:#fff6e4;border-color:#edcf97}
+input:checked~span{color:#536779;text-decoration:line-through}
+div.risk{padding:12px 16px;margin:16px 0 4px;border-left:4px solid #e89525;border-radius:6px;background:#fff6e4;border-color:#e89525}
 .risk h2,.risk p{color:#814311}
 .path{margin:10px 0}
 h3{margin-bottom:6px}
@@ -38,7 +38,7 @@ li+li:before{content:"→";position:absolute;left:-28px;width:28px;color:#64798e
 summary{cursor:pointer;font-weight:700;justify-content:space-between}
 summary::-webkit-details-marker{display:none}
 summary:after{content:"+";color:#087766;font-size:20px}
-details[open] summary:after{content:"−"}
+details[open]>summary:after{content:"−"}
 div.row{border-top:1px solid #dae4ea;margin-top:14px;padding-top:14px}
 code{color:#076757;white-space:pre-wrap}
 figure{margin:16px 0 12px;font-size:14px}
@@ -49,7 +49,23 @@ pre .add{color:#a8f4d4;background:#163e40}
 pre .del{color:#ffc3c5;background:#482c3c}
 .fix{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:14px}
 .fix code{padding:4px 8px;background:#dcf6eb;border-radius:5px}
+#quick{padding:22px 26px}
+#quick h1{margin:16px 0 8px}
+#quick h3{margin:0;font-size:16px;color:#814311}
+#quick .risk p{margin:3px 0}
+#quick .stats{margin:15px 0 0}
+.stage{font-variant-numeric:tabular-nums;font-size:12px;color:#076757;background:#e0f5ed;border-radius:6px;padding:4px 8px}
+summary small,time{font-variant-numeric:tabular-nums}
+details>section{border:0;border-top:1px solid #dae4ea;border-radius:0;padding:14px 0 0;margin:12px 0}
+details h3{margin-top:12px}
+.priority{font-size:13px;font-weight:700;letter-spacing:.02em;border-radius:5px;background:#eef2fa;color:#304d7c;padding:2px 7px}
+.priority.P1{background:#ffead0;color:#864315}
+.priority.P3{background:#eff2f4;color:#4c5d70}
 @media(max-width:680px){
+#quick{padding:14px}
+summary{gap:8px;font-size:16px}
+summary small{font-size:12px}
+
 section,details{padding:14px}
 article{display:block}
 ol{flex-direction:column;gap:22px;margin:8px 0 18px}
@@ -84,8 +100,16 @@ def path(flow):
     return '<ol>' + ''.join(nodes) + '</ol>'
 
 
-def heading(name, seconds):
-    return f'<h2>{name}<time datetime="PT{seconds}S">{seconds}s</time></h2>'
+def checklist(data):
+    checks = []
+    for i, check in enumerate(items(data, "checklist")):
+        # Older reports listed their most important check first.
+        priority = check.get("priority", "P1" if i == 0 else "P2")
+        if priority not in ("P1", "P2", "P3"):
+            raise ValueError("Checklist priority must be P1, P2 or P3")
+        checks.append((priority, field(check, "text")))
+    return [f'<label><input type="checkbox"><b class="priority {key}">{key}</b><span>{body}</span></label>'
+            for key, body in sorted(checks, key=lambda item: item[0])]
 
 
 def render(data):
@@ -109,9 +133,11 @@ def render(data):
         f'<title>{title}</title><style>{CSS}{styles}</style></head><body><main>',
         '<header>VISUAL REVIEWS</header>',
         f'<div class="meta">{field(data, "scope")}<b>{field(data, "status")}</b></div>',
-        '<section>', heading("Summary", 10),
-        f'<h1>{title}</h1><p>{field(data, "summary")} {field(data, "why")}</p>{stats}</section>',
-        '<section>', heading("Before &amp; After", 15),
+        '<section id="quick"><h2><span class="stage">01</span>Quick Scan<time datetime="PT15S">15s</time></h2>',
+        f'<h1>{title}</h1><p>{field(data, "summary")} {field(data, "why")}</p>',
+        f'<div class="risk"><h3>Risk</h3><p>{field(data, "risk")}</p></div>{stats}</section>',
+        '<details id="understand"><summary><span class="stage">02</span>Understand<small>1 min</small></summary>',
+        '<section><h2>Before &amp; After</h2>',
     ]
     flows = items(data, "flows")
     if [flow.get("label") for flow in flows] != ["Before", "After"]:
@@ -120,16 +146,12 @@ def render(data):
         parts.append(f'<article><strong>{field(flow, "label")}</strong>{path(flow)}</article>')
     architecture = data["architecture"]
     parts.extend([
-        '</section><section>', heading("Architecture", 15),
-        f'<div class="path">{path(architecture)}</div><p>{field(architecture, "impact")}</p>{graph}</section>',
-        '<section class="risk">', heading("Risk", 10),
-        f'<p>{field(data, "risk")}</p>{risk}</section>',
-        '<section>', heading("Checklist", 10),
+        '</section><section><h2>Architecture</h2>',
+        f'<div class="path">{path(architecture)}</div><p>{field(architecture, "impact")}</p>{risk}{graph}</section>',
+        '</details><details id="deep"><summary><span class="stage">03</span>Deep Review<small>On demand</small></summary>',
+        '<section><h2>Checklist</h2>', *checklist(data), '</section>',
+        '<h3>Detailed analysis</h3>',
     ])
-    for check in items(data, "checklist"):
-        priority = f'<b>{field(check, "priority")}</b> · ' if 'priority' in check else ''
-        parts.append(f'<label><input type="checkbox"><span>{priority}{field(check, "text")}</span></label>')
-    parts.append('</section><details><summary>Detailed analysis<small>Optional</small></summary>')
     parts.append(tour)
     if data.get("focus") and data["focus"] != data["risk"]:
         parts.append(f'<p><b>Review note</b> · {field(data, "focus")}</p>')

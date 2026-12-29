@@ -2,8 +2,8 @@
   "lang": "en",
   "scope": "Code review  /  Pagination  ·  before.py → after.py",
   "status": "Regression reproduced",
-  "title": "Pagination returns one extra row",
-  "summary": "page() now fetches limit + 1 rows.",
+  "title": "The same item appears on two pages",
+  "summary": "The list reads one extra item.",
   "patch": {
     "source": "examples/pagination/after.py · page() · lines 2–4",
     "diff": " def page(items, offset, limit):\n-    rows = items[offset:offset + limit]\n-    has_more = offset + len(rows) < len(items)\n+    rows = items[offset:offset + limit + 1]\n+    has_more = len(rows) > limit\n     return rows, has_more",
@@ -77,7 +77,7 @@
       ]
     }
   ],
-  "why": "The extra row tells page() whether another page exists without measuring the full list.",
+  "why": "It uses this item to check whether another page exists.",
   "architecture": {
     "steps": [
       {
@@ -93,16 +93,19 @@
     ],
     "impact": "The caller still advances by two. Only the returned rows change. Both versions return the same continuation flags."
   },
-  "risk": "Reproduced · after.py:2–4 returns the lookahead row. With limit 2, a caller processing both pages could handle ID 3 twice.",
+  "risk": "Anyone who processes both pages could count the same item twice.",
   "checklist": [
     {
-      "text": "Check that each page contains at most two rows."
+      "text": "Check that each page contains at most two rows.",
+      "priority": "P1"
     },
     {
-      "text": "Check that ID 3 appears only on page two."
+      "text": "Check that ID 3 appears only on page two.",
+      "priority": "P2"
     },
     {
-      "text": "Check that the proposed change preserves the has_more values True and False, in that order."
+      "text": "Check that the proposed change preserves the has_more values True and False, in that order.",
+      "priority": "P2"
     }
   ]
 }

@@ -20,14 +20,19 @@ Use [the linked example](references/checkout.json) and [the explorer guide](refe
 
 When the user requests a compact review or there is no safe, verifiable hunk, use [the compact shape](references/example.json) and explain any limitations. Do not invent data to fill a view.
 
-Set lang to en. Identify revisions in scope and verification state in status. Always produce these six sections in order, including when reporting in chat. Times are reading targets. Keep the first five sections concise and put supporting evidence in the last one.
+Set lang to en. Identify revisions in scope and verification state in status. The renderer groups six sections into three stages. Keep this structure even if asked for six sections. The times are reading goals.
 
-1. **Summary (10s)** — Use title for the main takeaway, summary for what changed and why for its purpose. State when the rationale is inferred or unknown.
-2. **Before & After (15s)** — Supply exactly two flows labeled "Before" and "After" in order. Trace the same input through each revision. Each flow has steps with text and optional boolean changed. Mark only changed outcomes. Distinguish measured and inferred behavior.
-3. **Architecture (15s)** — Trace a verified path from caller through the changed component to its consumer or output in architecture.steps using the same step format. In architecture.impact name affected boundaries and unchanged contracts. For partial evidence explicitly limit the scope. Never invent dependencies.
-4. **Risk (10s)** — In risk state the most important trigger, code location and potential consequence. Separate confirmed results from hypotheses. If no regression is found, report what was verified and the remaining uncertainty.
-5. **Checklist (10s)** — Supply checklist as a short array of objects with text. Give the reviewer specific, independently checkable expectations tied to the change. Order by priority. Keep execution results in the evidence.
-6. **Detailed analysis (optional reading)** — Supply nonempty sections with a title and rows of label, text and optional source. Order additional findings by impact. Include file references, reproduction steps, actual test results, untested scenarios and excluded scope. In compact mode, for a relevant hunk include patch.source with file, symbol and lines and patch.diff with exact context spaces and +/- prefixes. Omit secrets and headers. Use patch.fix only for a concrete proposed replacement. Never invent a finding or fix.
+### 01 Quick Scan · 15 seconds
+- **Summary** — Write for someone who does not know the code. In title state the observable outcome. Use summary for what changed and why for its purpose. Prefer everyday language. Omit paths, identifiers and commands here.
+- **Risk** — Describe who is affected, under what condition and what they can lose. Keep the title, summary, why and risk to about 40 words total. Avoid repeating the headline. Label uncertainty. If no defect is confirmed, identify residual uncertainty.
+
+### 02 Understand · one minute
+- **Before & After** — Supply exactly two flows labeled "Before" and "After". Trace the same input. Each flow has steps with text and optional boolean changed. Only mark changed behavior. Distinguish observed and inferred results.
+- **Architecture** — Map caller, changed component and consumer in architecture.steps. Explain affected boundaries in architecture.impact. Use clear, short component names. Include the explorer for multi-file changes.
+
+### 03 Deep Review · on demand
+- **Checklist** — Give each item text and priority. P1 is the main check, P2 a related regression check, P3 optional follow-up. Use one testable expectation per item.
+- **Detailed analysis** — Provide sections with a title and nonempty rows of label, text and optional source. Include locations, reproduction, tests run and unverified scope. In explorer.tour mark exactly one stop primary=true when a risk is identified. Mark that node risk=true. Anchor the stop at the actual causal line, using side="old" for deleted code. Do not select a related README or test when the defect is in implementation code. Verify the jump points to that exact line. In compact mode use patch.source and patch.diff with original +/- and context prefixes, plus optional patch.fix. Never invent a defect or expose secrets.
 
 ## Check the English
 
