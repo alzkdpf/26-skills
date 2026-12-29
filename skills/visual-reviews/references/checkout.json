@@ -1,0 +1,246 @@
+{
+  "lang": "en",
+  "scope": "Checkout review  /  before → after  ·  Python fixture",
+  "status": "1 of 3 cases failed",
+  "title": "A 10% discount raises the total from $50 to $52",
+  "summary": "Checkout now discounts items and reports shipping separately.",
+  "why": "Pricing uses the discounted amount to decide if shipping is free. The rule requires the original subtotal.",
+  "flows": [
+    {
+      "label": "Before",
+      "steps": [
+        {
+          "text": "$50 cart",
+          "changed": false
+        },
+        {
+          "text": "Free shipping",
+          "changed": false
+        },
+        {
+          "text": "Pay $50",
+          "changed": false
+        }
+      ]
+    },
+    {
+      "label": "After",
+      "steps": [
+        {
+          "text": "$50 cart",
+          "changed": false
+        },
+        {
+          "text": "$45 + $7 shipping",
+          "changed": true
+        },
+        {
+          "text": "Pay $52",
+          "changed": true
+        }
+      ]
+    }
+  ],
+  "architecture": {
+    "steps": [
+      {
+        "text": "checkout()",
+        "changed": false
+      },
+      {
+        "text": "quote()",
+        "changed": true
+      },
+      {
+        "text": "total + shipping fields",
+        "changed": false
+      }
+    ],
+    "impact": "Static trace · Pricing sends the discounted amount to an unchanged shipping rule."
+  },
+  "risk": "Reproduced · pricing.py:8 passes $45 to fee() for a $50 cart. Checkout adds $7 in shipping and returns $52. The expected total is $45.",
+  "checklist": [
+    {
+      "text": "Check that a $50 cart qualifies for free shipping before discounts.",
+      "priority": "P1"
+    },
+    {
+      "text": "Check the $49 cart still pays $7 in shipping.",
+      "priority": "P2"
+    },
+    {
+      "text": "Check that the total includes the shipping fee exactly once.",
+      "priority": "P2"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Contract and reproduction",
+      "rows": [
+        {
+          "label": "Baseline · 3 passed",
+          "text": "The fixture uses cents. Free shipping starts at 5,000 cents before discounts. Carts of $49, $50 and $60 cost $56, $50 and $60.",
+          "source": "python3 examples/checkout/check.py before"
+        },
+        {
+          "label": "Under review · 2 passed, 1 failed",
+          "text": "The same carts now cost $51.10, $52 and $54. The middle cart should cost $45. The test intentionally exits with status 1.",
+          "source": "python3 examples/checkout/check.py after"
+        },
+        {
+          "label": "Scope",
+          "text": "The same test covers both fixture directories. The test excludes payment providers, browser checkout and production APIs.",
+          "source": "examples/checkout/check.py"
+        }
+      ]
+    }
+  ],
+  "explorer": {
+    "nodes": [
+      {
+        "id": "api",
+        "name": "Checkout",
+        "path": "api.py",
+        "description": "Returns the quote directly, including the new shipping field.",
+        "col": 0,
+        "row": 1,
+        "risk": false,
+        "added": 1,
+        "removed": 1,
+        "role": "Receives a cart and returns the checkout quote."
+      },
+      {
+        "id": "pricing",
+        "name": "Pricing",
+        "path": "pricing.py",
+        "description": "Applies the discount before calculating the fee. This changes eligibility.",
+        "col": 1,
+        "row": 1,
+        "risk": true,
+        "added": 4,
+        "removed": 1,
+        "role": "Combines item prices, discounts and shipping into one quote."
+      },
+      {
+        "id": "discounts",
+        "name": "Discount",
+        "path": "discounts.py",
+        "description": "Subtracts ten percent in whole cents.",
+        "col": 2,
+        "row": 0,
+        "risk": false,
+        "added": 2,
+        "removed": 0,
+        "role": "Computes the discounted price in cents."
+      },
+      {
+        "id": "shipping",
+        "name": "Shipping",
+        "path": "shipping.py",
+        "description": "Returns a $7 fee below $50. This module has no edits.",
+        "col": 2,
+        "row": 2,
+        "risk": false,
+        "role": "Determines whether the order qualifies for free shipping."
+      }
+    ],
+    "edges": [
+      {
+        "from": "api",
+        "to": "pricing",
+        "label": "quote(cart)"
+      },
+      {
+        "from": "pricing",
+        "to": "discounts",
+        "label": "discounted(subtotal)"
+      },
+      {
+        "from": "pricing",
+        "to": "shipping",
+        "label": "fee(net)"
+      }
+    ],
+    "actions": [
+      {
+        "node": "api",
+        "text": "Request a quote for a $50 cart."
+      },
+      {
+        "node": "discounts",
+        "text": "The discount reduces the subtotal to $45."
+      },
+      {
+        "node": "shipping",
+        "text": "The cart loses free shipping and adds $7."
+      },
+      {
+        "node": "api",
+        "text": "Checkout returns a $52 total."
+      }
+    ],
+    "sequence": [
+      {
+        "from": "api",
+        "to": "pricing",
+        "label": "quote([5000])"
+      },
+      {
+        "from": "pricing",
+        "to": "discounts",
+        "label": "discounted(5000)"
+      },
+      {
+        "from": "discounts",
+        "to": "pricing",
+        "label": "4500 cents"
+      },
+      {
+        "from": "pricing",
+        "to": "shipping",
+        "label": "fee(4500)"
+      },
+      {
+        "from": "shipping",
+        "to": "pricing",
+        "label": "700 cents"
+      },
+      {
+        "from": "pricing",
+        "to": "api",
+        "label": "total 5200 · shipping 700"
+      }
+    ],
+    "tour": [
+      {
+        "node": "discounts",
+        "title": "Start with the discount contract",
+        "old": 0,
+        "new": 1,
+        "line": 2,
+        "note": "A $50 subtotal becomes $45. The returned amount represents discounted items only.",
+        "diff": "+def discounted(subtotal):\n+    return subtotal - subtotal // 10"
+      },
+      {
+        "node": "pricing",
+        "title": "Inspect the shipping argument",
+        "old": 1,
+        "new": 1,
+        "line": 8,
+        "note": "The caller passes net instead of subtotal. This makes a qualifying cart lose free shipping.",
+        "diff": "+from discounts import discounted\n from shipping import fee\n \n \n def quote(cart):\n     subtotal = sum(cart)\n-    return subtotal + fee(subtotal)\n+    net = discounted(subtotal)\n+    shipping = fee(net)\n+    return {\"total\": net + shipping, \"shipping\": shipping}",
+        "fix": "shipping = fee(subtotal)",
+        "severity": "High"
+      },
+      {
+        "node": "api",
+        "title": "Follow the result back to checkout",
+        "old": 1,
+        "new": 1,
+        "line": 5,
+        "note": "The returned dictionary includes both fields. The caller sees the inflated total directly.",
+        "diff": " from pricing import quote\n \n \n def checkout(cart):\n-    return {\"total\": quote(cart)}\n+    return quote(cart)"
+      }
+    ]
+  }
+}

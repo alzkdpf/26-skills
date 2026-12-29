@@ -1,5 +1,8 @@
 """Render a self-contained visual review using only the Python standard library."""
 import argparse
+import base64
+import hashlib
+import explorer
 import json
 from html import escape
 from pathlib import Path
@@ -86,16 +89,28 @@ def heading(name, seconds):
 
 
 def render(data):
+    missing = [k for k in ("why", "architecture", "risk", "checklist") if k not in data]
+    if missing:
+        raise ValueError("Missing " + ", ".join(missing) + ". See references/example.json")
+    stats = graph = risk = tour = js = styles = policy = ""
+    if "explorer" in data:
+        stats, graph, risk, tour = explorer.build(data["explorer"])
+        assets = Path(__file__).resolve().parents[1] / "assets"
+        styles = (assets / "explorer.css").read_text(encoding="utf-8")
+        script = (assets / "explorer.js").read_text(encoding="utf-8")
+        digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+        policy = f"script-src 'sha256-{digest}';"
+        js = f'<script>{script}</script>'
     title = field(data, "title")
     parts = [
         f'<!doctype html><html lang="{field(data, "lang")}"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
-        """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">""",
-        f'<title>{title}</title><style>{CSS}</style></head><body><main>',
+        f"""<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; {policy}">""",
+        f'<title>{title}</title><style>{CSS}{styles}</style></head><body><main>',
         '<header>VISUAL REVIEWS</header>',
         f'<div class="meta">{field(data, "scope")}<b>{field(data, "status")}</b></div>',
         '<section>', heading("Summary", 10),
-        f'<h1>{title}</h1><p>{field(data, "summary")} {field(data, "why")}</p></section>',
+        f'<h1>{title}</h1><p>{field(data, "summary")} {field(data, "why")}</p>{stats}</section>',
         '<section>', heading("Before &amp; After", 15),
     ]
     flows = items(data, "flows")
@@ -106,14 +121,18 @@ def render(data):
     architecture = data["architecture"]
     parts.extend([
         '</section><section>', heading("Architecture", 15),
-        f'<div class="path">{path(architecture)}</div><p>{field(architecture, "impact")}</p></section>',
+        f'<div class="path">{path(architecture)}</div><p>{field(architecture, "impact")}</p>{graph}</section>',
         '<section class="risk">', heading("Risk", 10),
-        f'<p>{field(data, "risk")}</p></section>',
+        f'<p>{field(data, "risk")}</p>{risk}</section>',
         '<section>', heading("Checklist", 10),
     ])
     for check in items(data, "checklist"):
-        parts.append(f'<label><input type="checkbox"><span>{field(check, "text")}</span></label>')
+        priority = f'<b>{field(check, "priority")}</b> · ' if 'priority' in check else ''
+        parts.append(f'<label><input type="checkbox"><span>{priority}{field(check, "text")}</span></label>')
     parts.append('</section><details><summary>Detailed analysis<small>Optional</small></summary>')
+    parts.append(tour)
+    if data.get("focus") and data["focus"] != data["risk"]:
+        parts.append(f'<p><b>Review note</b> · {field(data, "focus")}</p>')
     patch = data.get("patch")
     if patch is not None:
         parts.append(f'<figure><figcaption>{field(patch, "source")}</figcaption>')
@@ -132,7 +151,7 @@ def render(data):
                 parts.append(f'<code>{field(row, "source")}</code>')
             parts.append('</div>')
     parts.append('</details>')
-    return '\n'.join(parts + ['</main></body></html>'])
+    return '\n'.join(parts + [f'</main>{js}</body></html>'])
 
 
 if __name__ == "__main__":

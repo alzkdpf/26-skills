@@ -77,7 +77,7 @@
       ]
     }
   ],
-  "why": "It uses the extra row to detect a next page without checking the full list length.",
+  "why": "The extra row tells page() whether another page exists without measuring the full list.",
   "architecture": {
     "steps": [
       {
@@ -91,18 +91,18 @@
         "text": "rows, has_more"
       }
     ],
-    "impact": "The caller still advances by two. Only the returned rows change in this test. Both continuation flags stay correct."
+    "impact": "The caller still advances by two. Only the returned rows change. Both versions return the same continuation flags."
   },
-  "risk": "Confirmed · after.py:2–4 returns the lookahead row. With limit 2, a caller processing both pages could handle ID 3 twice.",
+  "risk": "Reproduced · after.py:2–4 returns the lookahead row. With limit 2, a caller processing both pages could handle ID 3 twice.",
   "checklist": [
     {
-      "text": "Verify that each page contains at most two rows."
+      "text": "Check that each page contains at most two rows."
     },
     {
       "text": "Check that ID 3 appears only on page two."
     },
     {
-      "text": "Confirm has_more is true, then false, after the fix."
+      "text": "Check that the proposed change preserves the has_more values True and False, in that order."
     }
   ]
 }

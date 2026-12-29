@@ -16,7 +16,9 @@ Produce an English review that a maintainer can scan in one minute. Preserve ide
 
 ## Build the review
 
-Use [the sample JSON](references/example.json) for the input shape. Replace all example values with evidence from the current diff.
+Use [the linked example](references/checkout.json) and [the explorer guide](references/explorer.md). For code reviews with a verifiable diff include explorer by default. Gather file counts from the scoped diff, trace calls and user actions, map risks to nodes, and write a dependency-ordered code tour anchored to real lines. Use a sequence diagram when requests or data cross boundaries. Keep each view proportional to the change. For a tiny self-contained edit, use the compact shape if the graph would only repeat the summary. Replace every example value with project evidence.
+
+When the user requests a compact review or there is no safe, verifiable hunk, use [the compact shape](references/example.json) and explain any limitations. Do not invent data to fill a view.
 
 Set lang to en. Identify revisions in scope and verification state in status. Always produce these six sections in order, including when reporting in chat. Times are reading targets. Keep the first five sections concise and put supporting evidence in the last one.
 
@@ -24,8 +26,14 @@ Set lang to en. Identify revisions in scope and verification state in status. Al
 2. **Before & After (15s)** — Supply exactly two flows labeled "Before" and "After" in order. Trace the same input through each revision. Each flow has steps with text and optional boolean changed. Mark only changed outcomes. Distinguish measured and inferred behavior.
 3. **Architecture (15s)** — Trace a verified path from caller through the changed component to its consumer or output in architecture.steps using the same step format. In architecture.impact name affected boundaries and unchanged contracts. For partial evidence explicitly limit the scope. Never invent dependencies.
 4. **Risk (10s)** — In risk state the most important trigger, code location and potential consequence. Separate confirmed results from hypotheses. If no regression is found, report what was verified and the remaining uncertainty.
-5. **Checklist (10s)** — Supply checklist as a short array of objects with text. Give the reviewer specific, independently checkable expectations tied to the change. Keep execution results in the evidence.
-6. **Detailed analysis (optional reading)** — Supply nonempty sections with a title and rows of label, text and optional source. Order additional findings by impact. Include file references, reproduction steps, actual test results, untested scenarios and excluded scope. For a relevant hunk include patch.source with file, symbol and lines and patch.diff with exact context spaces and +/- prefixes. Omit secrets and headers. Use patch.fix only for a concrete proposed replacement. Never invent a finding or fix.
+5. **Checklist (10s)** — Supply checklist as a short array of objects with text. Give the reviewer specific, independently checkable expectations tied to the change. Order by priority. Keep execution results in the evidence.
+6. **Detailed analysis (optional reading)** — Supply nonempty sections with a title and rows of label, text and optional source. Order additional findings by impact. Include file references, reproduction steps, actual test results, untested scenarios and excluded scope. In compact mode, for a relevant hunk include patch.source with file, symbol and lines and patch.diff with exact context spaces and +/- prefixes. Omit secrets and headers. Use patch.fix only for a concrete proposed replacement. Never invent a finding or fix.
+
+## Check the English
+
+Name the actor in each explanation. Use one term per concept and one observable action per checklist item. Keep each instruction near 20 words or fewer and each explanation sentence near 25 when practical. Preserve numbers, units, boundary conditions, negatives and uncertainty even when a sentence must be longer. Distinguish expected, observed and inferred results. Never rewrite code, logs or identifiers for style. Compare claims with the diff and test output after editing.
+
+For an optional style check, extract prose with python3 "<skill-directory>/scripts/prose.py" "<input.json>". See [language checks and evidence](references/sources.md#english-language-checks). No external linter is required.
 
 ## Deliver
 

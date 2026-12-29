@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; ">
 <title>Pagination returns one extra row</title><style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5f8;color:#12263d;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
@@ -56,23 +56,24 @@ li+li:before{content:"↓";top:-23px;left:calc(50% - 14px)}
 <div class="meta">Code review  /  Pagination  ·  before.py → after.py<b>Regression reproduced</b></div>
 <section>
 <h2>Summary<time datetime="PT10S">10s</time></h2>
-<h1>Pagination returns one extra row</h1><p>page() now fetches limit + 1 rows. It uses the extra row to detect a next page without checking the full list length.</p></section>
+<h1>Pagination returns one extra row</h1><p>page() now fetches limit + 1 rows. The extra row tells page() whether another page exists without measuring the full list.</p></section>
 <section>
 <h2>Before &amp; After<time datetime="PT15S">15s</time></h2>
 <article><strong>Before</strong><ol><li>Page 1  [1, 2]</li><li>Page 2  [3, 4]</li><li>4 unique results</li></ol></article>
 <article><strong>After</strong><ol><li class="changed">Page 1  [1, 2, 3]</li><li>Page 2  [3, 4]</li><li class="changed">Duplicate ID 3</li></ol></article>
 </section><section>
 <h2>Architecture<time datetime="PT15S">15s</time></h2>
-<div class="path"><ol><li>check.py · offsets 0, 2</li><li class="changed">after.py · page()</li><li>rows, has_more</li></ol></div><p>The caller still advances by two. Only the returned rows change in this test. Both continuation flags stay correct.</p></section>
+<div class="path"><ol><li>check.py · offsets 0, 2</li><li class="changed">after.py · page()</li><li>rows, has_more</li></ol></div><p>The caller still advances by two. Only the returned rows change. Both versions return the same continuation flags.</p></section>
 <section class="risk">
 <h2>Risk<time datetime="PT10S">10s</time></h2>
-<p>Confirmed · after.py:2–4 returns the lookahead row. With limit 2, a caller processing both pages could handle ID 3 twice.</p></section>
+<p>Reproduced · after.py:2–4 returns the lookahead row. With limit 2, a caller processing both pages could handle ID 3 twice.</p></section>
 <section>
 <h2>Checklist<time datetime="PT10S">10s</time></h2>
-<label><input type="checkbox"><span>Verify that each page contains at most two rows.</span></label>
+<label><input type="checkbox"><span>Check that each page contains at most two rows.</span></label>
 <label><input type="checkbox"><span>Check that ID 3 appears only on page two.</span></label>
-<label><input type="checkbox"><span>Confirm has_more is true, then false, after the fix.</span></label>
+<label><input type="checkbox"><span>Check that the proposed change preserves the has_more values True and False, in that order.</span></label>
 </section><details><summary>Detailed analysis<small>Optional</small></summary>
+
 <figure><figcaption>examples/pagination/after.py · page() · lines 2–4</figcaption>
 <pre><span class="context"> def page(items, offset, limit):</span><span class="del">-    rows = items[offset:offset + limit]</span><span class="del">-    has_more = offset + len(rows) &lt; len(items)</span><span class="add">+    rows = items[offset:offset + limit + 1]</span><span class="add">+    has_more = len(rows) &gt; limit</span><span class="context">     return rows, has_more</span></pre></figure>
 <div class="fix"><b>Suggested change</b><code>return rows[:limit], has_more</code></div>
