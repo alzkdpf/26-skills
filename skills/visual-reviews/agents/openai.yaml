@@ -1,0 +1,4 @@
+interface:
+  display_name: "Visual Reviews"
+  short_description: "Review code changes with a one-minute visual brief"
+  default_prompt: "Use $visual-reviews to explain my changes with a visual walkthrough and prioritized checks."
