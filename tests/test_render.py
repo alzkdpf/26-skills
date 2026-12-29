@@ -24,7 +24,7 @@ class ReviewTests(unittest.TestCase):
 
     def test_sample(self):
         self.assertEqual(self.generate(), 0)
-        self.assertEqual(self.output.read_bytes(), (ROOT / "examples/orders.html").read_bytes())
+        self.assertEqual(self.output.read_bytes(), (ROOT / "examples/pagination.html").read_bytes())
 
     def test_escape(self):
         self.data["title"] = "<script>alert(1)</script>"
@@ -42,3 +42,31 @@ class ReviewTests(unittest.TestCase):
         self.data["flows"][0]["steps"] = []
         self.assertNotEqual(self.generate(), 0)
         self.assertFalse(self.output.exists())
+
+    def test_patch_escaping(self):
+        self.data["patch"]["diff"] = "+<script>alert(1)</script>"
+        self.assertEqual(self.generate(), 0)
+        html = self.output.read_text(encoding="utf-8")
+        self.assertIn('<span class="add">+&lt;script&gt;', html)
+        self.assertNotIn("<script>", html)
+
+    def test_no_patch(self):
+        del self.data["patch"]
+        self.assertEqual(self.generate(), 0)
+        self.assertNotIn("<figure>", self.output.read_text(encoding="utf-8"))
+
+    def test_example_diff_matches_files(self):
+        folder = ROOT / "examples/pagination"
+        lines = self.data["patch"]["diff"].splitlines()
+        for name, prefix in [("before", "-"), ("after", "+")]:
+            actual = (folder / (name + ".py")).read_text(encoding="utf-8").splitlines()
+            self.assertEqual([line[1:] for line in lines if line[0] in (" ", prefix)], actual)
+
+    def test_regression(self):
+        script = ROOT / "examples/pagination/check.py"
+        for revision, status in [("before", 0), ("after", 1), ("fixed", 0)]:
+            with self.subTest(revision=revision):
+                result = subprocess.run([sys.executable, script, revision], capture_output=True)
+                self.assertEqual(result.returncode, status)
+                if status:
+                    self.assertIn(b"FAIL: page contents", result.stderr)

@@ -1,52 +1,70 @@
 # 26-skills
 
-Claude Code와 Codex에서 함께 쓰는 에이전트 스킬 모음입니다.
+Code review skills for Claude Code and Codex.
 
-## visual-reviews
+## Visual Reviews
 
-코드 변경을 **1분 안에 훑어볼 수 있는 HTML 한 장**으로 정리합니다. 같은 요청이 변경 전후에 어떤 경로로 처리되는지 비교하고, 가장 먼저 확인할 위험을 짚습니다. 상세 항목을 펼치면 관련 코드 위치와 테스트 근거를 볼 수 있습니다.
+Turn a pull request, commit range or local diff into a one-minute HTML code review. Start with the most important finding, inspect the lines that caused it, and compare the same input before and after the change. Expand the report for reproduction steps and test evidence.
 
-[스킬 지침](skills/visual-reviews/SKILL.md) · [HTML 샘플](examples/orders.html) · [설계 레퍼런스](skills/visual-reviews/references/sources.md)
+![Code review showing a pagination regression, the responsible diff and a suggested fix](examples/preview.png)
 
-![가상의 주문 API 변경을 비교한 리포트](examples/preview.png)
+[Download the HTML review](https://raw.githubusercontent.com/alzkdpf/26-skills/main/examples/pagination.html) · [Skill instructions](skills/visual-reviews/SKILL.md) · [Design references](skills/visual-reviews/references/sources.md)
 
-### 설치
+## Install
 
-대상 프로젝트 루트에서 Node.js의 npx로 실행합니다.
+Run this in your project with Node.js and npx available.
 
 ```sh
 npx skills add alzkdpf/26-skills --skill visual-reviews -a claude-code codex
 ```
 
-모든 프로젝트에서 사용하려면 명령 끝에 `-g`를 붙입니다. 수동으로 설치하려면 `skills/visual-reviews` 디렉터리 전체를 Codex의 `.agents/skills/` 또는 Claude Code의 `.claude/skills/` 아래에 복사합니다.
+Append `-g` to install for all your projects. For manual setup, copy the entire `skills/visual-reviews` directory into `.claude/skills/` for Claude Code or `.agents/skills/` for Codex.
 
-### 사용 예시
+## Review your code
 
 **Claude Code**
 
 ```text
-/visual-reviews 현재 브랜치를 main과 비교해서 결제 흐름이 어떻게 달라졌는지 보여줘.
+/visual-reviews Review this branch against main. Show the highest-impact regression, the relevant diff and a test that would catch it.
 ```
 
 **Codex**
 
 ```text
-$visual-reviews 최근 커밋 5개에서 사용자에게 달라진 동작과 테스트가 빠진 부분을 요약해줘.
+$visual-reviews Review my staged and unstaged changes. Trace an edge case through both versions and flag missing tests.
 ```
 
-현재 구조만 궁금하다면 “로그인부터 세션 저장까지 호출 경로를 그림으로 설명해 줘”처럼 범위를 지정하세요. 비교할 변경이 없다면 현재 경로만 그립니다. 요청 언어에 따라 리포트가 작성됩니다.
+The skill produces an English report. It distinguishes reproduced failures from inferred risks and records gaps in test coverage. If there are no actionable findings, it summarizes what was checked. It leaves the reviewed code unchanged.
 
-### HTML 샘플 직접 만들기
+## Worked example · An off-by-one error in pagination
 
-에이전트가 코드를 읽고 [입력 예시](skills/visual-reviews/references/example.json)와 같은 JSON을 작성합니다. 렌더러는 해당 데이터를 HTML로 변환합니다. 아래 명령은 실제 코드를 분석하지 않고 가상의 주문 예시로 렌더링만 실행합니다.
+The [new implementation](examples/pagination/after.py#L2-L4) reads one extra row to decide whether another page exists. It returns that row to the caller, too. With input `[1, 2, 3, 4]`, a limit of two and offsets of zero and two, the client sees ID 3 twice.
+
+| Revision | First page | Second page | Check |
+| --- | --- | --- | --- |
+| [Original](examples/pagination/before.py) | [1, 2] | [3, 4] | Pass |
+| [Under review](examples/pagination/after.py) | [1, 2, 3] | [3, 4] | Fail |
+| [Suggested fix](examples/pagination/fixed.py) | [1, 2] | [3, 4] | Pass |
+
+Compute `has_more` before trimming the page, then return `rows[:limit], has_more`. Run the [same check](examples/pagination/check.py) against all three versions from the repository root. The middle command intentionally exits with status 1.
+
+```sh
+python3 examples/pagination/check.py before
+python3 examples/pagination/check.py after
+python3 examples/pagination/check.py fixed
+```
+
+## Render and test locally
+
+The agent inspects code and prepares [review JSON](skills/visual-reviews/references/example.json). The renderer converts that data into standalone HTML using the Python standard library. Try the example with Python 3.9+.
 
 ```sh
 python3 skills/visual-reviews/scripts/render.py skills/visual-reviews/references/example.json review.html
 python3 -m unittest discover -s tests
 ```
 
-Python 3.9 이상을 권장합니다. 렌더러에는 추가 패키지가 필요 없으며 기존 파일을 덮어쓰지 않습니다. 생성된 HTML은 외부 리소스 없이 열립니다. 실제 리뷰에는 내부 코드 정보가 포함될 수 있으므로 공유 전에 확인하세요. Python이나 파일 출력이 불가능하면 채팅에 요약과 흐름도를 표시합니다.
+Open the file locally and expand the evidence sections. Choose a new output filename on each run. Reports can contain private source code, so inspect them before sharing.
 
-### 참고한 프로젝트
+## Inspiration
 
-[Warp PR Walkthrough](https://skills.sh/warpdotdev/common-skills/pr-walkthrough), [Trail of Bits Review Walkthrough](https://github.com/trailofbits/skills/tree/main/plugins/review-walkthrough), [CodeRabbit PR Walkthroughs](https://docs.coderabbit.ai/pr-reviews/walkthroughs)의 설계에서 아이디어를 얻었습니다. 각 프로젝트의 코드나 서비스 없이 동작합니다.
+[Warp PR Walkthrough](https://skills.sh/warpdotdev/common-skills/pr-walkthrough), [Trail of Bits Review Walkthrough](https://github.com/trailofbits/skills/tree/main/plugins/review-walkthrough) and [CodeRabbit PR Walkthroughs](https://docs.coderabbit.ai/pr-reviews/walkthroughs) inspired the review structure. No external review service is required.

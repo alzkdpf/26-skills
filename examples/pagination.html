@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The extra row appears on both pages</title><style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f8;color:#12263d;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+main{width:min(920px,94%);margin:4vh auto}
+header,aside,summary,.meta{display:flex;align-items:center;gap:14px}
+header,.meta{justify-content:space-between;flex-wrap:wrap}
+header{border-bottom:1px solid #c9d5dd;padding-bottom:14px;font-weight:800;letter-spacing:.08em}
+header:before{content:"";width:14px;height:14px;background:#087766;box-shadow:5px 5px #aadcd2}
+header{justify-content:flex-start}
+.meta{margin-top:22px;color:#475f75;font-size:14px}
+.meta b{border:1px solid #c6d3dc;padding:3px 10px;border-radius:16px}
+h1{font-size:clamp(25px,3.7vw,36px);line-height:1.3;letter-spacing:-.045em;margin:12px 0}
+p{margin:6px 0;color:#425970}
+section,details{background:white;border:1px solid #dbe3e9;border-radius:14px;padding:18px 24px;margin:12px 0}
+section{margin-top:24px}
+article{display:grid;grid-template-columns:86px 1fr;align-items:center;margin:12px 0}
+ol{margin:0;padding:0;display:flex;gap:28px;list-style:none}
+li{position:relative;flex:1;display:grid;place-items:center;text-align:center;padding:14px 7px;border-radius:8px;background:#eef2f7;font-weight:600}
+li+li:before{content:"→";position:absolute;left:-28px;width:28px;color:#64798e}
+.changed{background:#e9efff;color:#21479a;box-shadow:inset 0 -3px #829ee6}
+aside{margin:22px 0 3px;background:#fff3db;color:#78410a;padding:14px;border-radius:8px}
+aside:before{content:"!";font-weight:bold;border:2px solid;border-radius:50%;min-width:24px;text-align:center;line-height:20px}
+summary{cursor:pointer;font-weight:700;justify-content:space-between}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";color:#087766;font-size:20px}
+details[open] summary:after{content:"−"}
+div.row{border-top:1px solid #dae4ea;margin-top:14px;padding-top:14px}
+code{color:#076757;white-space:pre-wrap}
+figure{margin:0 0 18px;font-size:14px}
+figcaption{font-weight:650;margin-bottom:9px}
+pre{background:#102238;color:#e0e8f4;padding:10px 0;border-radius:9px;overflow:auto;margin:0}
+pre span{display:block;padding:1px 14px;min-width:max-content}
+pre .add{color:#a8f4d4;background:#163e40}
+pre .del{color:#ffc3c5;background:#482c3c}
+.fix{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:14px}
+.fix code{padding:4px 8px;background:#dcf6eb;border-radius:5px}
+@media(max-width:680px){
+section,details{padding:14px}
+article{display:block}
+ol{flex-direction:column;gap:22px;margin:8px 0 18px}
+li{padding:9px}
+li+li:before{content:"↓";top:-23px;left:calc(50% - 14px)}
+}
+@media print{details>div.row{display:block}section,.row{break-inside:avoid}}
+</style></head><body><main>
+<header>VISUAL REVIEWS</header>
+<div class="meta">Code review  /  Pagination  ·  before.py → after.py<b>Regression reproduced</b></div>
+<h1>The extra row appears on both pages</h1><p>With a page size of two, the first call returns three records. A client that advances by two then receives record 3 again.</p><section>
+<figure><figcaption>examples/pagination/after.py · page() · lines 2–4</figcaption>
+<pre><span class="context"> def page(items, offset, limit):</span><span class="del">-    rows = items[offset:offset + limit]</span><span class="del">-    has_more = offset + len(rows) &lt; len(items)</span><span class="add">+    rows = items[offset:offset + limit + 1]</span><span class="add">+    has_more = len(rows) &gt; limit</span><span class="context">     return rows, has_more</span></pre></figure>
+<article><strong>Before</strong><ol>
+<li>Page 1  [1, 2]</li>
+<li>Page 2  [3, 4]</li>
+<li>4 unique results</li>
+</ol></article>
+<article><strong>After</strong><ol>
+<li class="changed">Page 1  [1, 2, 3]</li>
+<li>Page 2  [3, 4]</li>
+<li class="changed">Duplicate ID 3</li>
+</ol></article>
+<aside>Keep the extra row to compute has_more, then trim it before returning the page.</aside>
+<div class="fix"><b>Suggested change</b><code>return rows[:limit], has_more</code></div>
+</section>
+<details><summary>Reproduce the failure</summary>
+<div class="row"><b>Input</b><p>Use [1, 2, 3, 4] with limit 2 and offsets 0 and 2. Expect [1, 2] then [3, 4]. The continuation flags should be True then False.</p>
+<code>python3 examples/pagination/check.py after</code>
+</div>
+<div class="row"><b>Observed · FAIL</b><p>The new lookup reads a third row. Line 4 returns the full list, including the row reserved for the next page. Both continuation flags remain correct.</p>
+<code>examples/pagination/after.py:2–4</code>
+</div>
+</details>
+<details><summary>Verify the proposed fix</summary>
+<div class="row"><b>Baseline · PASS</b><p>The original implementation returned two disjoint pages.</p>
+<code>python3 examples/pagination/check.py before</code>
+</div>
+<div class="row"><b>Proposed fix · PASS</b><p>With the return value sliced to the requested limit, the same test passes. The reviewed version remains unchanged.</p>
+<code>python3 examples/pagination/check.py fixed</code>
+</div>
+<div class="row"><b>Not covered</b><p>Empty input, a partial final page and changing data between calls remain untested.</p>
+</div>
+</details>
+</main></body></html>
