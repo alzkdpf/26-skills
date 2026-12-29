@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-efPlwP+RifgfOeBf93u+u/7I6egGrnQ8FrWdfIYuEVc=';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-X0NB2IYeVK9+cQyo0l5lO2JvoGbrn9+vDybt7yzLCg0=';">
 <title>A 10% discount raises the price from $50 to $52</title><style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5f8;color:#12263d;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
@@ -128,7 +128,7 @@ nav{border-bottom:1px solid #dae4eb;padding-bottom:10px}
 <article><strong>Before</strong><ol><li>$50 cart</li><li>Free shipping</li><li>Pay $50</li></ol></article>
 <article><strong>After</strong><ol><li>$50 cart</li><li class="changed">$45 + $7 shipping</li><li class="changed">Pay $52</li></ol></article>
 </section><section><h2>Architecture</h2>
-<div class="path"><ol><li>checkout()</li><li class="changed">quote()</li><li>total + shipping fields</li></ol></div><p>Static trace · Pricing sends the discounted amount to an unchanged shipping rule.</p><button data-node="1">Inspect Pricing →</button><div id="explorer"><button id="fold" aria-controls="maps" aria-expanded="true">Hide explorer</button><div id="maps"><nav><button data-view="0">Dependencies</button><button data-view="1">System</button><button data-view="2">Files</button><button data-view="3">User actions</button><button data-view="4">Sequence</button></nav><div class="panel"><div class="tools"><input type="search" aria-label="Find a component"
+<div class="path"><ol><li>checkout()</li><li class="changed">quote()</li><li>total + shipping fields</li></ol></div><p>Static trace · Pricing sends the discounted amount to an unchanged shipping rule.</p><button data-node="1">Inspect Pricing →</button><div id="explorer" data-hide="Hide explorer" data-show="Explore files and calls" data-empty="No matching component" data-open-label="Open"><button id="fold" aria-controls="maps" aria-expanded="true">Hide explorer</button><div id="maps"><nav><button data-key="Dependencies" data-view="0">Dependencies</button><button data-key="System" data-view="1">System</button><button data-key="Files" data-view="2">Files</button><button data-key="User actions" data-view="3">User actions</button><button data-key="Sequence" data-view="4">Sequence</button></nav><div class="panel"><div class="tools"><input type="search" aria-label="Find a component"
         placeholder="Find a component"><button id="minus" aria-label="Zoom out">−</button>
         <button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></div>
         <div id="viewport" tabindex="0" aria-label="Dependency graph"><div id="canvas">
@@ -156,6 +156,7 @@ nav{border-bottom:1px solid #dae4eb;padding-bottom:10px}
 </main><script>(() => {
   const one = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
+  const labels = one('#explorer').dataset;
   const tabs = all('[data-view]'), nodes = all('.vertex'), cards = all('#cards button');
   const links = all('#relations div'), stops = all('[data-owner]');
   const canvas = one('#canvas'), port = one('#viewport'), svg = one('#canvas svg');
@@ -217,7 +218,7 @@ nav{border-bottom:1px solid #dae4eb;padding-bottom:10px}
   function expand(open) {
     one('#maps').hidden = !open;
     one('#fold').setAttribute('aria-expanded', open);
-    one('#fold').textContent = open ? 'Hide explorer' : 'Explore files and calls →';
+    one('#fold').textContent = open ? labels.hide : labels.show + ' →';
     if (open && port.clientWidth) fit();
   }
   one('#fold').onclick = () => expand(one('#maps').hidden);
@@ -239,7 +240,7 @@ nav{border-bottom:1px solid #dae4eb;padding-bottom:10px}
       if (+s.dataset.owner !== i) return;
       const btn = document.createElement('button');
       btn.dataset.step = j;
-      btn.textContent = 'Open ' + s.querySelector('code').textContent + ' →';
+      btn.textContent = labels.openLabel + ' ' + s.querySelector('code').textContent + ' →';
       info.append(btn);
     });
     draw();
@@ -277,7 +278,7 @@ nav{border-bottom:1px solid #dae4eb;padding-bottom:10px}
     const i=cards.findIndex(n=>n.textContent.toLowerCase().includes(q));
     nodes.forEach((n,j)=>n.classList.toggle('dim',!cards[j].textContent.toLowerCase().includes(q)));
     if (i>=0) select(i,Boolean(q));
-    else one('#info').textContent='No matching component';
+    else one('#info').textContent=labels.empty;
   };
   document.addEventListener('click',event=>{
     const btn=event.target.closest('button');
@@ -286,7 +287,7 @@ nav{border-bottom:1px solid #dae4eb;padding-bottom:10px}
     if (v!==undefined) view(+v);
     if (open) {
       one('#understand').open = true;
-      view(tabs.findIndex(t=>t.textContent===open));
+      view(tabs.findIndex(t=>t.dataset.key===open));
       goTo(one('#explorer'));
     }
     if (node!==undefined) {

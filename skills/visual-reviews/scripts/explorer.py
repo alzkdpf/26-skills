@@ -51,7 +51,7 @@ def annotated(step):
     return '<pre>' + ''.join(lines) + '</pre>'
 
 
-def build(data):
+def build(data, tr):
     nodes = group(data, 'nodes')
     index, positions, files = {}, set(), set()
     added = removed = 0
@@ -64,7 +64,7 @@ def build(data):
         index[key] = i
         positions.add((col, row))
         name, source, desc = (text(node, k) for k in ('name', 'path', 'description'))
-        state = 'Context'
+        state = tr('Context')
         if 'added' in node or 'removed' in node:
             a, r = number(node, 'added'), number(node, 'removed')
             if source in files:
@@ -78,7 +78,7 @@ def build(data):
         risk = node.get('risk', False)
         if type(risk) is not bool:
             raise ValueError('risk flag must be boolean')
-        tag = 'Risk · ' if risk else ''
+        tag = tr('Risk') + ' · ' if risk else ''
         role = text(node, "role") if "role" in node else desc
         cards.append(f'<button data-node="{i}"><b>{name}</b>'
                      f'<code>{source}</code><span>{role}</span></button>')
@@ -107,21 +107,21 @@ def build(data):
         if 'severity' in step:
             note = '<b>' + text(step, 'severity') + '</b> · ' + note
         location = f'{text(nodes[i],"path")}:{number(step,"line",1)}'
-        side = 'base' if step.get('side') == 'old' else 'head'
+        side = tr('base' if step.get('side') == 'old' else 'head')
         body = annotated(step)
-        fix = f'<p>Suggested change <code>{text(step,"fix")}</code></p>' if 'fix' in step else ''
+        fix = f'<p>{tr("Suggested change")} <code>{text(step,"fix")}</code></p>' if 'fix' in step else ''
         steps.append(f'<figure id="stop-{j}" data-owner="{i}"><figcaption>{j+1} · '
                      f'{text(step,"title")}</figcaption><code>{location} ({side})</code>'
-                     f'{body}<div class="annotation"><b>Line {step["line"]}</b> · {note}{fix}</div></figure>')
+                     f'{body}<div class="annotation"><b>{tr("Line")} {step["line"]}</b> · {note}{fix}</div></figure>')
     for j, action in enumerate(data.get('actions', [])):
         i = ref(action)
-        actions.append(f'<button data-node="{i}"><small>Step {j+1} · {text(nodes[i],"name")}</small>'
+        actions.append(f'<button data-node="{i}"><small>{tr("Step")} {j+1} · {text(nodes[i],"name")}</small>'
                        f'<b>{text(action,"text")}</b></button>')
 
-    views = [('Dependencies', f"""<div class="tools"><input type="search" aria-label="Find a component"
-        placeholder="Find a component"><button id="minus" aria-label="Zoom out">−</button>
-        <button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></div>
-        <div id="viewport" tabindex="0" aria-label="Dependency graph"><div id="canvas">
+    views = [('Dependencies', f"""<div class="tools"><input type="search" aria-label="{tr("Find a component")}"
+        placeholder="{tr("Find a component")}"><button id="minus" aria-label="{tr("Zoom out")}">−</button>
+        <button id="fit">{tr("Fit")}</button><button id="plus" aria-label="{tr("Zoom in")}">+</button></div>
+        <div id="viewport" tabindex="0" aria-label="{tr("Dependency graph")}"><div id="canvas">
         <svg aria-hidden="true"></svg>{''.join(graph)}</div></div>
         <div id="info" aria-live="polite"></div><div id="relations">{''.join(edges)}</div>"""),
         ('System', f'<div id="cards">{"".join(cards)}</div>'),
@@ -145,13 +145,15 @@ def build(data):
                        f'<span>{j-1} · {label}</span><div class="{"right" if x<y else "left"}" '
                        f'style="margin-inline:{50/(abs(x-y)+1)}%"></div></div>')
         views.append(('Sequence', ''.join(seq) + '</div></div>'))
-    tabs = ''.join(f'<button data-view="{i}">{title}</button>' for i, (title, _) in enumerate(views))
+    tabs = ''.join(f'<button data-key="{title}" data-view="{i}">{tr(title)}</button>' for i, (title, _) in enumerate(views))
     panels = ''.join(f'<div class="panel">{body}</div>' for _, body in views)
-    explorer = ('<div id="explorer"><button id="fold" aria-controls="maps" aria-expanded="true">'
-                'Hide explorer</button><div id="maps"><nav>' + tabs + '</nav>' + panels + '</div></div>')
-    stats = (f'<div class="stats"><button data-open="Files">{len(files)} text '
-             f'{"file" if len(files)==1 else "files"} · +{added} / −{removed}</button>'
-             '<button data-step="0">Start code tour →</button></div>')
+    explorer = (f'<div id="explorer" data-hide="{tr("Hide explorer")}" data-show="{tr("Explore files and calls")}" '
+                f'data-empty="{tr("No matching component")}" data-open-label="{tr("Open")}">'
+                '<button id="fold" aria-controls="maps" aria-expanded="true">'
+                f'{tr("Hide explorer")}</button><div id="maps"><nav>' + tabs + '</nav>' + panels + '</div></div>')
+    stats = (f'<div class="stats"><button data-open="Files">{len(files)} '
+             f'{tr("text file" if len(files)==1 else "text files")} · +{added} / −{removed}</button>'
+             f'<button data-step="0">{tr("Start code tour")} →</button></div>')
     primary = []
     candidates = []
     for j, stop in enumerate(data['tour']):
@@ -170,12 +172,12 @@ def build(data):
         raise ValueError("Choose one primary risk line")
     if candidates:
         flagged = primary[0] if primary else min(candidates)[2]
-        stats = stats[:-6] + f'<button id="jump" data-step="{flagged}">Jump to risk →</button></div>'
-    tour = ('<div id="tour" tabindex="0" aria-label="Code tour. Use left and right arrows to move."><div class="tools"><b>Code walkthrough</b><button id="prev">Previous</button>'
-            '<output></output><button id="next">Next</button></div>'
-            f'<progress aria-label="Tour progress" value="1" max="{len(steps)}"></progress>' + ''.join(steps) + '</div>')
+        stats = stats[:-6] + f'<button id="jump" data-step="{flagged}">{tr("Jump to risk")} →</button></div>'
+    tour = (f'<div id="tour" tabindex="0" aria-label="{tr("Code tour. Use left and right arrows to move.")}"><div class="tools"><b>{tr("Code walkthrough")}</b><button id="prev">{tr("Previous")}</button>'
+            f'<output></output><button id="next">{tr("Next")}</button></div>'
+            f'<progress aria-label="{tr("Tour progress")}" value="1" max="{len(steps)}"></progress>' + ''.join(steps) + '</div>')
     risk = ''
     for i, node in enumerate(nodes):
         if node.get('risk'):
-            risk += f'<button data-node="{i}">Inspect {text(node,"name")} →</button>'
+            risk += f'<button data-node="{i}">{tr("Inspect")} {text(node,"name")} →</button>'
     return stats, explorer, risk, tour

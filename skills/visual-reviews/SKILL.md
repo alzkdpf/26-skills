@@ -5,7 +5,17 @@ description: Create a visual code review of a pull request, Git diff, commit ran
 
 # Visual Reviews
 
-Produce an English review that a maintainer can scan in one minute. Preserve identifiers, paths and literal values. Honor explicit format requests.
+## First turn — choose the output language
+
+Before any review work, check whether the user explicitly chose the output language for this invocation. If not, **ask one question and stop this turn**. Ask in the user's conversational language. For example:
+
+> 리뷰 결과를 어떤 언어로 작성할까요? 한국어, English 또는 원하는 언어를 알려 주세요.
+
+> Which language should I use for the review? Choose English, 한국어, or another language.
+
+Wait for the answer. Do not inspect the repository, run commands, load examples or generate files while waiting. In a non-interactive session, output only the question and exit. The caller can rerun with an explicit language. Never guess from the prompt language, repository, previous review, or system locale. Ask again for each new review without a language choice. A reply to this question or an explicit output language in this invocation is sufficient. Continue the same scope without asking twice.
+
+Use the chosen language for all review prose, headings, controls, checklists and the final response. Preserve source identifiers, file paths, commands, code, logs and literal values. Honor explicit format requests.
 
 ## Inspect the change
 
@@ -20,7 +30,7 @@ Use [the linked example](references/checkout.json) and [the explorer guide](refe
 
 When the user requests a compact review or there is no safe, verifiable hunk, use [the compact shape](references/example.json) and explain any limitations. Do not invent data to fill a view.
 
-Set lang to en. Identify revisions in scope and verification state in status. The renderer groups six sections into three stages. Keep this structure even if asked for six sections. The times are reading goals.
+Set lang to the selected BCP 47 tag, such as ko or en-US. English and Korean UI labels are built in. For another language, supply a top-level ui object mapping every English key in assets/ko.json to its translation in that language. Keep the JSON keys and the internal flow labels Before and After in English. The renderer localizes these labels. Write the actual narrative in the selected language yourself. Identify revisions in scope and verification state in status. The renderer groups six sections into three stages. Keep this structure even if asked for six sections. The times are reading goals.
 
 ### 01 Quick Scan · 15 seconds
 - **Summary** — Write for someone who does not know the code. In title state the observable outcome. Use summary for what changed and why for its purpose. Prefer everyday language. Omit paths, identifiers and commands here.
@@ -34,11 +44,11 @@ Set lang to en. Identify revisions in scope and verification state in status. Th
 - **Checklist** — Give each item text and priority. P1 is the main check, P2 a related regression check, P3 optional follow-up. Use one testable expectation per item.
 - **Detailed analysis** — Provide sections with a title and nonempty rows of label, text and optional source. Include locations, reproduction, tests run and unverified scope. In explorer.tour mark exactly one stop primary=true when a risk is identified. Mark that node risk=true. Anchor the stop at the actual causal line, using side="old" for deleted code. Do not select a related README or test when the defect is in implementation code. Verify the jump points to that exact line. In compact mode use patch.source and patch.diff with original +/- and context prefixes, plus optional patch.fix. Never invent a defect or expose secrets.
 
-## Check the English
+## Check the wording
 
-Name the actor in each explanation. Use one term per concept and one observable action per checklist item. Keep each instruction near 20 words or fewer and each explanation sentence near 25 when practical. Preserve numbers, units, boundary conditions, negatives and uncertainty even when a sentence must be longer. Distinguish expected, observed and inferred results. Never rewrite code, logs or identifiers for style. Compare claims with the diff and test output after editing.
+Name the actor in each explanation. Use one term per concept and one observable action per checklist item. For English, keep each instruction near 20 words or fewer and each explanation sentence near 25 when practical. Preserve numbers, units, boundary conditions, negatives and uncertainty even when a sentence must be longer. Distinguish expected, observed and inferred results. Never rewrite code, logs or identifiers for style. Compare claims with the diff and test output after editing.
 
-For an optional style check, extract prose with python3 "<skill-directory>/scripts/prose.py" "<input.json>". See [language checks and evidence](references/sources.md#english-language-checks). No external linter is required.
+For an optional English style check, extract prose with python3 "<skill-directory>/scripts/prose.py" "<input.json>". See [language checks and evidence](references/sources.md#english-language-checks). No external linter is required.
 
 ## Deliver
 

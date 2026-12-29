@@ -112,13 +112,25 @@ def checklist(data):
             for key, body in sorted(checks, key=lambda item: item[0])]
 
 
+def translator(data):
+    language = field(data, "lang").lower().split("-")[0]
+    if language == "en":
+        return escape
+    korean = json.loads((Path(__file__).resolve().parents[1] / "assets/ko.json").read_text(encoding="utf-8"))
+    labels = korean if language == "ko" else data.get("ui")
+    if not isinstance(labels, dict) or korean.keys() - labels.keys():
+        raise ValueError("Provide translated ui labels for every key in assets/ko.json")
+    return lambda key: field(labels, key)
+
+
 def render(data):
+    tr = translator(data)
     missing = [k for k in ("why", "architecture", "risk", "checklist") if k not in data]
     if missing:
         raise ValueError("Missing " + ", ".join(missing) + ". See references/example.json")
     stats = graph = risk = tour = js = styles = policy = ""
     if "explorer" in data:
-        stats, graph, risk, tour = explorer.build(data["explorer"])
+        stats, graph, risk, tour = explorer.build(data["explorer"], tr)
         assets = Path(__file__).resolve().parents[1] / "assets"
         styles = (assets / "explorer.css").read_text(encoding="utf-8")
         script = (assets / "explorer.js").read_text(encoding="utf-8")
@@ -133,28 +145,28 @@ def render(data):
         f'<title>{title}</title><style>{CSS}{styles}</style></head><body><main>',
         '<header>VISUAL REVIEWS</header>',
         f'<div class="meta">{field(data, "scope")}<b>{field(data, "status")}</b></div>',
-        '<section id="quick"><h2><span class="stage">01</span>Quick Scan<time datetime="PT15S">15s</time></h2>',
+        f'<section id="quick"><h2><span class="stage">01</span>{tr("Quick Scan")}<time datetime="PT15S">{tr("15s")}</time></h2>',
         f'<h1>{title}</h1><p>{field(data, "summary")} {field(data, "why")}</p>',
-        f'<div class="risk"><h3>Risk</h3><p>{field(data, "risk")}</p></div>{stats}</section>',
-        '<details id="understand"><summary><span class="stage">02</span>Understand<small>1 min</small></summary>',
-        '<section><h2>Before &amp; After</h2>',
+        f'<div class="risk"><h3>{tr("Risk")}</h3><p>{field(data, "risk")}</p></div>{stats}</section>',
+        f'<details id="understand"><summary><span class="stage">02</span>{tr("Understand")}<small>{tr("1 min")}</small></summary>',
+        f'<section><h2>{tr("Before & After")}</h2>',
     ]
     flows = items(data, "flows")
     if [flow.get("label") for flow in flows] != ["Before", "After"]:
         raise ValueError("Provide Before and After flows in that order")
     for flow in flows:
-        parts.append(f'<article><strong>{field(flow, "label")}</strong>{path(flow)}</article>')
+        parts.append(f'<article><strong>{tr(flow["label"])}</strong>{path(flow)}</article>')
     architecture = data["architecture"]
     parts.extend([
-        '</section><section><h2>Architecture</h2>',
+        f'</section><section><h2>{tr("Architecture")}</h2>',
         f'<div class="path">{path(architecture)}</div><p>{field(architecture, "impact")}</p>{risk}{graph}</section>',
-        '</details><details id="deep"><summary><span class="stage">03</span>Deep Review<small>On demand</small></summary>',
-        '<section><h2>Checklist</h2>', *checklist(data), '</section>',
-        '<h3>Detailed analysis</h3>',
+        f'</details><details id="deep"><summary><span class="stage">03</span>{tr("Deep Review")}<small>{tr("On demand")}</small></summary>',
+        f'<section><h2>{tr("Checklist")}</h2>', *checklist(data), '</section>',
+        f'<h3>{tr("Detailed analysis")}</h3>',
     ])
     parts.append(tour)
     if data.get("focus") and data["focus"] != data["risk"]:
-        parts.append(f'<p><b>Review note</b> · {field(data, "focus")}</p>')
+        parts.append(f'<p><b>{tr("Review note")}</b> · {field(data, "focus")}</p>')
     patch = data.get("patch")
     if patch is not None:
         parts.append(f'<figure><figcaption>{field(patch, "source")}</figcaption>')
@@ -164,7 +176,7 @@ def render(data):
             lines.append(f'<span class="{color}">{line}</span>')
         parts.append("<pre>" + "".join(lines) + "</pre></figure>")
     if patch is not None and "fix" in patch:
-        parts.append(f'<div class="fix"><b>Suggested change</b><code>{field(patch, "fix")}</code></div>')
+        parts.append(f'<div class="fix"><b>{tr("Suggested change")}</b><code>{field(patch, "fix")}</code></div>')
     for section in items(data, "sections"):
         parts.append(f'<h3>{field(section, "title")}</h3>')
         for row in items(section, "rows"):

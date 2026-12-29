@@ -1,6 +1,7 @@
 (() => {
   const one = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
+  const labels = one('#explorer').dataset;
   const tabs = all('[data-view]'), nodes = all('.vertex'), cards = all('#cards button');
   const links = all('#relations div'), stops = all('[data-owner]');
   const canvas = one('#canvas'), port = one('#viewport'), svg = one('#canvas svg');
@@ -62,7 +63,7 @@
   function expand(open) {
     one('#maps').hidden = !open;
     one('#fold').setAttribute('aria-expanded', open);
-    one('#fold').textContent = open ? 'Hide explorer' : 'Explore files and calls →';
+    one('#fold').textContent = open ? labels.hide : labels.show + ' →';
     if (open && port.clientWidth) fit();
   }
   one('#fold').onclick = () => expand(one('#maps').hidden);
@@ -84,7 +85,7 @@
       if (+s.dataset.owner !== i) return;
       const btn = document.createElement('button');
       btn.dataset.step = j;
-      btn.textContent = 'Open ' + s.querySelector('code').textContent + ' →';
+      btn.textContent = labels.openLabel + ' ' + s.querySelector('code').textContent + ' →';
       info.append(btn);
     });
     draw();
@@ -122,7 +123,7 @@
     const i=cards.findIndex(n=>n.textContent.toLowerCase().includes(q));
     nodes.forEach((n,j)=>n.classList.toggle('dim',!cards[j].textContent.toLowerCase().includes(q)));
     if (i>=0) select(i,Boolean(q));
-    else one('#info').textContent='No matching component';
+    else one('#info').textContent=labels.empty;
   };
   document.addEventListener('click',event=>{
     const btn=event.target.closest('button');
@@ -131,7 +132,7 @@
     if (v!==undefined) view(+v);
     if (open) {
       one('#understand').open = true;
-      view(tabs.findIndex(t=>t.textContent===open));
+      view(tabs.findIndex(t=>t.dataset.key===open));
       goTo(one('#explorer'));
     }
     if (node!==undefined) {

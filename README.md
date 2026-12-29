@@ -25,7 +25,7 @@ Use **Jump to risk** to skip directly to the primary causal line, including a de
 
 | Stage | What to look for | Reading target |
 | --- | --- | --- |
-| 01 Quick Scan | Summary and risk in plain English | 15 seconds |
+| 01 Quick Scan | Summary and risk in plain language | 15 seconds |
 | 02 Understand | Before & After, architecture and affected callers | 1 minute |
 | 03 Deep Review | Prioritized checklist, annotated code and test evidence | On demand |
 
@@ -74,7 +74,10 @@ Append `-g` to install for all your projects. For manual setup, copy the entire 
 $visual-reviews Review my staged and unstaged changes. Trace an edge case through both versions and flag missing tests.
 ```
 
-The skill produces an English report. It distinguishes reproduced failures from inferred risks and records gaps in test coverage. If there are no actionable findings, it summarizes what was checked. It leaves the reviewed code unchanged.
+The skill asks which language to use before it inspects the repository. Reply in the same conversation. You can also specify the output language in the initial request, for example `$visual-reviews Review HEAD in Korean` or `/visual-reviews Review HEAD in English`. In non-interactive runs, provide the language in the request or the run ends with the question.
+
+English and Korean controls are built in. For other languages, the agent supplies a translated label map. The renderer uses the language recorded in the JSON. It never prompts while rendering a saved report.
+The skill distinguishes reproduced failures from inferred risks and records gaps in test coverage. If there are no actionable findings, it summarizes what was checked. It leaves the reviewed code unchanged.
 
 ## Compact example · An off-by-one error in pagination
 
